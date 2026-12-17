@@ -1,0 +1,42 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e1a; color: #f4ead5; font: 15px system-ui, sans-serif; }
+canvas#game { width: 100%; height: 100%; display: block; outline: none; }
+#hud { position: fixed; top: 16px; left: 16px; width: 260px; pointer-events: none; }
+#hud p { opacity: .65; font-size: 13px; }
+.meter { margin-bottom: 10px; }
+.meter i { display: block; height: 10px; margin-top: 4px; background: #ffffff22; border-radius: 5px; overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: #e8b04b; }
+.meter b.wake { background: #d9534f; }
+#smell { background: #b5763b; }
+#bottom { position: fixed; bottom: 24px; left: 0; right: 0; text-align: center; pointer-events: none; }
+#toast { font-size: 18px; margin-bottom: 8px; text-shadow: 0 1px 4px #000; }
+#prompt:not(:empty) { display: inline-block; padding: 6px 14px; border-radius: 8px; background: #0b0e1acc; }
+#overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0e1ae0; text-align: center; padding: 20px; }
+#overlay[hidden] { display: none; }
+button { font: inherit; padding: 10px 22px; border: 0; border-radius: 8px; background: #e8b04b; color: #1b1406; cursor: pointer; }
+
+#hud { width: 230px; font-size: 13px; background: #0b0e1a99; padding: 10px 12px; border-radius: 10px; top: 12px; left: 12px; }
+#hud p { margin: 6px 0 0; font-size: 12px; }
+#hud p.top { margin: 0 0 8px; opacity: 1; font-size: 13px; }
+.meter { margin-bottom: 6px; }
+.meter[hidden] { display: none; }
+.meter i { height: 6px; margin-top: 2px; }
+#subtitle { font-size: 17px; font-style: italic; color: #ffd98a; margin-bottom: 6px; text-shadow: 0 1px 4px #000; }
+#overlay h1 { font: 700 44px Georgia, serif; color: #ffd98a; margin: 0; }
+select { font: inherit; margin-left: 8px; padding: 6px; border-radius: 6px; }
+
+#excuse { position: fixed; inset: auto 0 0 0; margin: 0 auto 24px; width: min(560px, 92vw); padding: 16px 20px; background: #140f1cf2; border: 1px solid #e8b04b88; border-radius: 14px; text-align: center; }
+#excuse[hidden], #diary[hidden] { display: none; }
+#excuse h2, #diary h2 { font: 700 22px Georgia, serif; color: #ffd98a; margin: 0 0 6px; }
+#excuse p { margin: 6px 0; }
+#excuse-reply { font-style: italic; font-size: 17px; }
+#excuse button { margin: 4px 2px; padding: 7px 14px; }
+input { font: inherit; padding: 8px 10px; border: 0; border-radius: 6px; margin-left: 6px; }
+#excuse input { width: 60%; }
+#diary { width: min(560px, 92vw); max-height: 45vh; overflow: auto; padding: 14px 18px; background: #f4ead5; color: #2a1d10; border-radius: 10px; font-family: Georgia, serif; }
+#diary h2 { color: #7a2b20; }
+#bottom { z-index: 0; }
+
+canvas#map { position: fixed; top: 12px; right: 12px; width: 192px; height: 128px; border-radius: 8px; border: 2px solid #0b0e1a; opacity: .92; pointer-events: none; }
+#mouse-hint { position: fixed; top: 152px; right: 12px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #0b0e1acc; pointer-events: none; }
+#mouse-hint[hidden] { display: none; }
+#game { touch-action: none; }

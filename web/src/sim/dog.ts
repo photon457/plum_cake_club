@@ -1,0 +1,26 @@
+// Kuttan never leaves his mat. He hears everything, and his bark wakes the adults.
+import type { Vec2 } from '../../../shared/protocol';
+import { CONFIG } from '../config';
+import { heardAt, type Noise } from './noise';
+
+export const DOG_MAT: Vec2 = { x: 7.5, y: 9.5 };
+
+export interface Dog { pos: Vec2; wake: number; barking: number } // barking = seconds left
+
+export const createDog = (): Dog => ({ pos: { ...DOG_MAT }, wake: 0, barking: 0 });
+
+/** Returns true on the tick he starts barking. */
+export function updateDog(dog: Dog, noises: Noise[], dt: number): boolean {
+  if (dog.barking > 0) {
+    dog.barking = Math.max(0, dog.barking - dt);
+    if (dog.barking === 0) dog.wake = 0.3;
+    return false;
+  }
+  const loudest = Math.max(0, ...noises.map((n) => heardAt(n, dog.pos))) * CONFIG.kuttan.hearing;
+  dog.wake = loudest > 0
+    ? Math.min(1, dog.wake + loudest * CONFIG.noise.wakeGain * dt)
+    : Math.max(0, dog.wake - CONFIG.noise.drain * dt);
+  if (dog.wake < 1) return false;
+  dog.barking = CONFIG.kuttan.barkSeconds;
+  return true;
+}

@@ -5,7 +5,7 @@ import { CONFIG } from '../config';
 import { type Dog, createDog, updateDog } from './dog';
 import { type ActiveEvent, cover, updateEvents } from './events';
 import { type Adult, alertTo, canSee, createAdult, isAwake, updateAdult } from './family';
-import { AMMACHI_BED, APPACHAN_BED, AUNTY_BED, PLAYER_START, UNCLE_BED, distance, isBlocked, moveCircle } from './grid';
+import { BEDS, PLAYER_START, WIN_RADIUS, distance, isBlocked, levelOf, moveCircle } from './grid';
 import { type Kunjumon, createKunjumon, updateKunjumon } from './kunjumon';
 import type { Noise } from './noise';
 import { NOISY, type NoisyObject, bump, placeObjects } from './objects';
@@ -13,9 +13,10 @@ import { HIDE_SPOTS, KEY_SPOTS, type Spot, TIN_SPOTS } from './spots';
 
 export { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS, type Spot };
 
-const JUNK = ['a sewing kit', 'some murukku', 'a pile of old bills'];
+const JUNK = ['a sewing kit', 'some murukku', 'a pile of old bills', 'old buttons', 'dried chillies'];
 
-export const inCousinsRoom = (p: Vec2) => p.x < 7 && p.y < 5;
+/** The goal: back at the gate with the cake. */
+export const atGate = (p: Vec2) => levelOf(p) === 0 && distance(p, PLAYER_START) <= WIN_RADIUS;
 
 export const FAMILY_NAMES = { appachan: 'Appachan', ammachi: 'Ammachi', uncle: 'Uncle', aunty: 'Aunty', kuttan: 'Kuttan' };
 
@@ -79,28 +80,32 @@ export function rng(seed: number): () => number {
 
 export function createGame(seed: number, difficulty: Difficulty = 'normal'): Game {
   const random = rng(seed);
-  const pool = [...TIN_SPOTS];
-  const spots = Array.from({ length: CONFIG.interact.tins }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
-  const cake = Math.floor(random() * spots.length);
+  const pull = <T>(pool: T[]) => pool.splice(Math.floor(random() * pool.length), 1)[0];
+  // The cake is always upstairs; the other tins are decoys anywhere in the house.
+  const upstairs = TIN_SPOTS.filter((s) => s.upstairs);
+  const cakeSpot = pull(upstairs);
+  const others = TIN_SPOTS.filter((s) => s !== cakeSpot);
+  const spots = [cakeSpot, ...Array.from({ length: CONFIG.interact.tins - 1 }, () => pull(others))];
   let junk = 0;
+
   const adults = [
-    createAdult('appachan', APPACHAN_BED, CONFIG.appachan.hearing),
-    createAdult('ammachi', AMMACHI_BED, CONFIG.ammachi.hearing),
+    createAdult('appachan', BEDS.appachan.floor, CONFIG.appachan.hearing),
+    createAdult('ammachi', BEDS.ammachi.floor, CONFIG.ammachi.hearing),
   ];
   if (difficulty === 'normal') {
-    adults.push(createAdult('uncle', UNCLE_BED, CONFIG.uncle.hearing), createAdult('aunty', AUNTY_BED, CONFIG.aunty.hearing));
+    adults.push(createAdult('uncle', BEDS.uncle.floor, CONFIG.uncle.hearing), createAdult('aunty', BEDS.aunty.floor, CONFIG.aunty.hearing));
   }
   return {
     seed,
     random,
     time: 0,
     player: { ...PLAYER_START },
-    facing: Math.PI / 2,
+    facing: -Math.PI / 2,
     adults,
     dog: createDog(),
     kunjumon: createKunjumon(),
     cat: { pos: { x: 0, y: 0 }, left: 0 },
-    tins: spots.map((spot, i) => ({ spot, hasCake: i === cake, junk: i === cake ? '' : JUNK[junk++ % JUNK.length], opened: false })),
+    tins: spots.map((spot, i) => ({ spot, hasCake: i === 0, junk: i === 0 ? '' : JUNK[junk++ % JUNK.length], opened: false })),
     key: KEY_SPOTS[Math.floor(random() * KEY_SPOTS.length)],
     objects: placeObjects(random),
     events: [],
@@ -119,8 +124,8 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     breath: 0,
     holding: false,
     clanks: [],
-    message: "Find Appachan's plum cake and bring it back here.",
-    messageLeft: 5,
+    message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate.",
+    messageLeft: 7,
     over: null,
     log: [],
     questioning: null,
@@ -171,7 +176,7 @@ export function choiceAt(g: Game): Choice | null {
         tin.opened = true;
         g.hasCake = true;
         clank(g, CONFIG.clank.unlock, 'cake');
-        g.say("You have the cake! Get back to the cousins' room.");
+        g.say('You have the cake! Now sneak back out to the gate.');
       }
     });
   }
@@ -192,7 +197,7 @@ export function choiceAt(g: Game): Choice | null {
   return options.sort((a, b) => a.d - b.d)[0] ?? null;
 }
 
-/** Throws a chappal the way you are facing. The slap draws everyone to where it lands. */
+/** Throws a chappal the way you are looking. The slap draws everyone to where it lands. */
 function throwChappal(g: Game, aim: number) {
   if (!g.chappals || g.hiding) return;
   g.chappals--;
@@ -218,7 +223,7 @@ function catchPlayer(g: Game, reason: string) {
   g.cues.push({ name: 'voice-ammachi', pos: g.player, text: 'Enthaa ivide? What are you doing here?' });
 }
 
-/** Believed: sent back to bed and the cake is confiscated. Not believed: the night is over. */
+/** Believed: marched back to the gate and the cake is confiscated. Not believed: the night is over. */
 export function answerExcuse(g: Game, believed: boolean) {
   if (!g.questioning) return;
   const { reason } = g.questioning;
@@ -231,6 +236,7 @@ export function answerExcuse(g: Game, believed: boolean) {
   g.alarmed = false;
   g.cakeChecked = false;
   g.player = { ...PLAYER_START };
+  g.facing = -Math.PI / 2;
   g.hiding = null;
   g.seenHiding = false;
   g.holding = false;
@@ -238,7 +244,7 @@ export function answerExcuse(g: Game, believed: boolean) {
   g.dog = createDog();
   g.kunjumon.wanting = 0;
   g.adults = g.adults.map((a) => createAdult(a.id, a.bed, a.hearing));
-  g.say('Back to bed with a warning. Next time there is no excuse.');
+  g.say('Marched back to the gate with a warning. Next time there is no excuse.');
 }
 
 export const scoreOf = (g: Game) =>
@@ -254,7 +260,7 @@ function checkCake(g: Game, ammachi: Adult) {
   }
   if (g.cakeChecked && g.hasCake && !g.alarmed && distance(ammachi.pos, spot) <= CONFIG.interact.reach) {
     g.alarmed = true;
-    g.adults.forEach((adult) => alertTo(adult, PLAYER_START));
+    g.adults.forEach((adult) => alertTo(adult, g.player));
     g.cues.push({ name: 'alarm', pos: ammachi.pos, text: 'Ayyo! The cake is gone!' });
     g.say('Ammachi: "Ayyo! The cake is gone!"');
   }
@@ -323,19 +329,20 @@ export function stepGame(g: Game, input: Input, dt: number) {
   }
 
   // Hold your breath: with someone close to your hiding place, any sound gives you away.
-  g.holding = hidden && g.adults.some((a) => isAwake(a) && distance(a.pos, g.player) <= CONFIG.breath.range);
+  g.holding = hidden && g.adults.some((a) => isAwake(a) && levelOf(a.pos) === levelOf(g.player) && distance(a.pos, g.player) <= CONFIG.breath.range);
   if (!g.holding) g.breath = 0;
   else if (g.breath < CONFIG.breath.seconds) {
     if (input.voice > CONFIG.breath.maxNoise) return catchPlayer(g, 'They heard you breathing.');
     g.breath += dt;
   }
 
-  if (g.hasCake && inCousinsRoom(g.player)) end(g, true, 'The cake is yours. Happy Christmas!');
+  if (g.hasCake && atGate(g.player)) end(g, true, 'You got the cake out of the compound. Happy Christmas!');
   else if (g.time >= CONFIG.round.seconds) end(g, false, 'The rooster crowed. It is morning.');
 }
 
 /** 0..1: how strongly you can smell the cake. */
 export function smell(g: Game): number {
   const tin = g.tins.find((t) => t.hasCake && !t.opened);
-  return tin ? Math.max(0, 1 - distance(g.player, tin.spot.pos) / CONFIG.cake.smellRange) : 0;
+  if (!tin || levelOf(tin.spot.pos) !== levelOf(g.player)) return tin ? 0.05 * Number(levelOf(g.player) === 0) : 0;
+  return Math.max(0, 1 - distance(g.player, tin.spot.pos) / CONFIG.cake.smellRange);
 }

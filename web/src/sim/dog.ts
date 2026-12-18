@@ -1,9 +1,10 @@
 // Kuttan never leaves his mat. He hears everything, and his bark wakes the adults.
 import type { Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
+import { DOG_MAT } from './layout';
 import { heardAt, type Noise } from './noise';
 
-export const DOG_MAT: Vec2 = { x: 7.5, y: 9.5 };
+export { DOG_MAT };
 
 export interface Dog { pos: Vec2; wake: number; barking: number } // barking = seconds left
 

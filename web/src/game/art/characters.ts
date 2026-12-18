@@ -84,13 +84,25 @@ export function buildPerson(kit: Kit, who: Who) {
     ball(paint('#ffffff'), 0.08, -0.03, 0.39, 0, head);
   }
 
+  // The cousin carries a candle in the right hand.
+  const hand = node('hand', arms[1]);
+  hand.position.set(0, -0.44, 0);
+  hand.rotation.z = -1.15;
+  const candle = who === 'cousin';
+  let flame: Mesh | null = null;
+  if (candle) {
+    cyl(paint('#f4ecd2'), 0.06, 0.2, 0, 0.1, 0, hand);
+    flame = ball(paint('#ffb347', 1), 0.07, 0, 0.24, 0, hand);
+    flame.scaling.y = 1.7;
+  }
   let phase = 0;
   let last = { x: 0, z: 0 };
   return {
     root,
+    flame,
     meshes: root.getChildMeshes() as Mesh[],
     /** Stands at (x, z) facing `yaw`; legs and arms swing with the distance walked. */
-    stand(x: number, z: number, yaw: number, dt: number, crouch = false) {
+    stand(x: number, z: number, yaw: number, dt: number, crouch = false, lift = 0) {
       const moved = Math.hypot(x - last.x, z - last.z);
       last = { x, z };
       phase += moved * 7;
@@ -98,8 +110,8 @@ export function buildPerson(kit: Kit, who: Who) {
       legs[0].rotation.z = swing;
       legs[1].rotation.z = -swing;
       arms[0].rotation.z = -swing * 0.8;
-      arms[1].rotation.z = swing * 0.8;
-      root.position.set(x, Math.abs(swing) * 0.04, z);
+      arms[1].rotation.z = candle ? 1.15 : swing * 0.8; // the candle arm is held out in front
+      root.position.set(x, lift + Math.abs(swing) * 0.04, z);
       root.rotation.y = yaw;
       body.rotation.set(0, 0, crouch ? -0.3 : 0);
       body.position.set(0, 0, 0);

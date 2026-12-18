@@ -1,52 +1,68 @@
-// The floor plan as a grid of 1 m cells. Pure logic: no Babylon imports.
+// The compound as a grid of 1 m cells, both floors side by side. Pure logic: no Babylon imports.
+//   '#' wall   'f' furniture   '.' house floor   ',' yard   'v' verandah   's' stairs   'D' top of the stairs
+//   'F' compound wall   'G' gate   'T' tree, well or plant   'P' pillar   'r' railing   'X' empty air
 import type { Vec2 } from '../../../shared/protocol';
+import { COMPOUND_W, FLOOR_H, MAP, OFFSET, SPAWN, STAIRS } from './layout';
 
-export const HOUSE_MAP = [
-  '########################',
-  '#......#.......#.......#',
-  '#......#.......#.......#',
-  '#ff....#....ff.#ff..ff.#',
-  '#......#.......#.......#',
-  '###.########.#####.#####',
-  '#......................#',
-  '#..........ff..........#',
-  '#..........ff..........#',
-  '#..............ff.....f#',
-  '#####.######.#####.#####',
-  '#......#.......#.......#',
-  '#.f....#..fff..#..ff...#',
-  '#.f....#.......#..ff...#',
-  '#......#.......#.......#',
-  '########################',
-];
+export { at, BEDS, DOG_MAT, DOORS, FRONT_DOOR, FURNITURE, GATE, HOUSE, KUNJUMON_AREA, KUNJUMON_START, OFFSET, ROOMS, SPAWN, STAIRS, WIN_RADIUS } from './layout';
 
-export const ROOMS: { name: string; pos: Vec2 }[] = [
-  { name: "Cousins' room", pos: { x: 3.5, y: 1.5 } },
-  { name: 'Guest room', pos: { x: 11.5, y: 1.5 } },
-  { name: "Grandparents' room", pos: { x: 19.5, y: 1.5 } },
-  { name: 'Hall', pos: { x: 6.5, y: 7.5 } },
-  { name: 'Store room', pos: { x: 3.5, y: 14.3 } },
-  { name: 'Kitchen', pos: { x: 11.5, y: 14.3 } },
-  { name: 'Dining', pos: { x: 19.5, y: 14.3 } },
-];
-
-export const PLAYER_START: Vec2 = { x: 3.5, y: 2.5 };
-export const APPACHAN_BED: Vec2 = { x: 19.5, y: 2.5 };
-export const AMMACHI_BED: Vec2 = { x: 17.5, y: 2.5 };
-export const UNCLE_BED: Vec2 = { x: 15.5, y: 8.5 };
-export const AUNTY_BED: Vec2 = { x: 12.5, y: 2.5 };
-
+export const HOUSE_MAP = MAP;
 export const WIDTH = HOUSE_MAP[0].length;
 export const HEIGHT = HOUSE_MAP.length;
+export const PLAYER_START = SPAWN;
 
-export type Cell = '#' | 'f' | '.';
-
-export function cellAt(x: number, y: number): Cell {
-  return (HOUSE_MAP[Math.floor(y)]?.[Math.floor(x)] ?? '#') as Cell;
+export function cellAt(x: number, y: number): string {
+  return HOUSE_MAP[Math.floor(y)]?.[Math.floor(x)] ?? '#';
 }
 
+/** Walls stop sound and sight. Railings, fences and furniture do not. */
 export const isWall = (x: number, y: number) => cellAt(x, y) === '#';
-export const isBlocked = (x: number, y: number) => cellAt(x, y) !== '.';
+const WALKABLE = '.,vsD';
+export const isBlocked = (x: number, y: number) => !WALKABLE.includes(cellAt(x, y));
+/** Under a roof, where the camera must stay below the ceiling. */
+export const isCovered = (p: Vec2) => '.vsD'.includes(cellAt(p.x, p.y));
+
+export const levelOf = (p: Vec2): 0 | 1 => (p.x >= OFFSET ? 1 : 0);
+/** The same spot on the other floor's copy of the grid. */
+export const shiftLevel = (p: Vec2, from: 0 | 1, to: 0 | 1): Vec2 => ({ x: p.x + (to - from) * OFFSET, y: p.y });
+
+/** Height of the floor under a position, in metres. The stairs are a ramp. */
+export function heightAt(p: Vec2): number {
+  const level = levelOf(p);
+  const c = cellAt(p.x, p.y);
+  if (c === 's' || c === 'D') {
+    const run = Math.min(1, Math.max(0, (p.x - level * OFFSET - STAIRS.x) / STAIRS.length));
+    return run * FLOOR_H;
+  }
+  return level * FLOOR_H;
+}
+
+/** Where a grid position is in the 3D world: x across, y up, z toward the back of the compound. */
+export function toWorld(p: Vec2, lift = 0) {
+  return { x: p.x - levelOf(p) * OFFSET, y: heightAt(p) + lift, z: -p.y };
+}
+
+// Walking onto the top of the stairs carries you to the other floor. The two triggers are 0.2 m apart so
+// nobody bounces back and forth.
+const UP_AT = STAIRS.x + STAIRS.length - 0.4;
+const DOWN_AT = UP_AT - 0.2;
+
+export function climb(p: Vec2): Vec2 {
+  const level = levelOf(p);
+  const x = p.x - level * OFFSET;
+  if (level === 0 && cellAt(p.x, p.y) === 's' && x >= UP_AT) return { x: p.x + OFFSET, y: p.y };
+  if (level === 1 && cellAt(p.x, p.y) === 'D' && x <= DOWN_AT) return { x: p.x - OFFSET, y: p.y };
+  return p;
+}
+
+/** Cells joined by the stairs, so a path can cross between floors. */
+const LINKS = new Map<number, number>();
+for (let dy = 0; dy < STAIRS.width; dy++) {
+  const up = (STAIRS.y + dy) * WIDTH + STAIRS.x + STAIRS.length - 1 + OFFSET;
+  const down = (STAIRS.y + dy) * WIDTH + STAIRS.x + STAIRS.length - 1;
+  LINKS.set(down, up);
+  LINKS.set(up, down);
+}
 
 export function circleFits(p: Vec2, r: number): boolean {
   return !isBlocked(p.x - r, p.y - r) && !isBlocked(p.x + r, p.y - r)
@@ -58,7 +74,7 @@ export function moveCircle(p: Vec2, dx: number, dy: number, r: number): Vec2 {
   let { x, y } = p;
   if (circleFits({ x: x + dx, y }, r)) x += dx;
   if (circleFits({ x, y: y + dy }, r)) y += dy;
-  return { x, y };
+  return climb({ x, y });
 }
 
 export const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -88,10 +104,12 @@ function clearWalk(a: Vec2, b: Vec2, r: number): boolean {
 
 /** Nearest open cell centre, for targets that fall inside furniture or walls. */
 export function nearestOpen(p: Vec2): Vec2 {
+  if (!isBlocked(p.x, p.y)) return p;
   let best: Vec2 = p;
   let bestDistance = Infinity;
+  const level = levelOf(p);
   for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
+    for (let x = level * OFFSET; x < level * OFFSET + COMPOUND_W; x++) {
       const c = { x: x + 0.5, y: y + 0.5 };
       const d = distance(p, c);
       if (!isBlocked(c.x, c.y) && d < bestDistance) { best = c; bestDistance = d; }
@@ -100,7 +118,7 @@ export function nearestOpen(p: Vec2): Vec2 {
   return best;
 }
 
-/** Breadth-first path over cells, then shortcut where the walk is clear. */
+/** Breadth-first path over cells, across the stairs if need be, then shortcut where the walk is clear. */
 export function findPath(from: Vec2, to: Vec2, r: number): Vec2[] {
   const goal = nearestOpen(to);
   const key = (p: Vec2) => Math.floor(p.y) * WIDTH + Math.floor(p.x);
@@ -110,7 +128,10 @@ export function findPath(from: Vec2, to: Vec2, r: number): Vec2[] {
   const queue = [start];
   for (let i = 0; i < queue.length && !prev.has(end); i++) {
     const c = queue[i];
-    for (const n of [c - 1, c + 1, c - WIDTH, c + WIDTH]) {
+    const neighbours = [c - 1, c + 1, c - WIDTH, c + WIDTH];
+    const link = LINKS.get(c);
+    if (link !== undefined) neighbours.push(link);
+    for (const n of neighbours) {
       if (!prev.has(n) && !isBlocked((n % WIDTH) + 0.5, Math.floor(n / WIDTH) + 0.5)) {
         prev.set(n, c);
         queue.push(n);
@@ -129,7 +150,7 @@ export function findPath(from: Vec2, to: Vec2, r: number): Vec2[] {
   let anchor = from;
   for (let i = 0; i < cells.length; i++) {
     const next = cells[i + 1];
-    if (next && clearWalk(anchor, next, r)) continue;
+    if (next && levelOf(next) === levelOf(anchor) && clearWalk(anchor, next, r)) continue;
     path.push(cells[i]);
     anchor = cells[i];
   }

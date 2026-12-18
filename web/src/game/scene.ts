@@ -1,4 +1,5 @@
-// Camera, lights and everything that moves. Grid (x, y) maps to world (x, 0, -y).
+// Camera, lights and everything that moves. A grid position maps to the world with `toWorld`.
+// Night: dim moon and sky, one candle in the cousin's hand, torches on the adults that are awake.
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import '@babylonjs/core/Layers/effectLayerSceneComponent';
@@ -8,6 +9,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
+import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -20,66 +22,96 @@ import { CONFIG } from '../config';
 import { isActive } from '../sim/events';
 import { type Adult, isAwake } from '../sim/family';
 import type { Game } from '../sim/game';
-import { isBlocked, isWall } from '../sim/grid';
+import { BEDS, DOG_MAT, FLOOR_H, HOUSE, OFFSET, at, heightAt, isWall, levelOf, toWorld } from '../sim/grid';
 import type { NoisyKind } from '../sim/objects';
 import { buildAnimal, buildPerson, type Who } from './art/characters';
 import { buildHouse } from './art/house';
-import { createKit, world } from './art/kit';
+import { createKit } from './art/kit';
 import { type Look, followCamera } from './follow';
 
 const CONE_RAYS = 24;
-// Middle of the bed each sleeper lies on, and its height.
-const BEDS = {
-  appachan: { x: 21, y: 3.5, h: 0.5 },
-  ammachi: { x: 17, y: 3.5, h: 0.5 },
-  aunty: { x: 13, y: 3.5, h: 0.5 },
-  uncle: { x: 16, y: 9.45, h: 0.38 },
-};
 type Sleeper = keyof typeof BEDS;
-// Height at which each tin sits.
-const TIN_HEIGHT: Record<string, number> = {
-  'almirah-top': 1.48, rice: 0.84, fridge: 1.44, cupboard: 0.89, 'guest-shelf': 0.63, 'under-cot': 0.13, 'tree-tin': 0.14,
-};
 
 export function createScene(canvas: HTMLCanvasElement) {
+  const low = new URLSearchParams(location.search).has('low'); // ?low skips the candle's shadows
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.03, 0.045, 0.1, 1);
-  const camera = new FreeCamera('camera', new Vector3(3.5, 2, 0), scene);
+  scene.clearColor = new Color4(0.025, 0.035, 0.07, 1);
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.035;
+  scene.fogColor = new Color3(0.025, 0.035, 0.07);
+  const camera = new FreeCamera('camera', new Vector3(22, 3, -34), scene);
   camera.inputs.clear(); // main.ts drives the view from the mouse
   camera.minZ = 0.05;
+  camera.maxZ = 90;
   camera.fov = 1.05;
   let reach = 2; // eased, so pulling in and out of corners is smooth
   const kit = createKit(scene);
   const { box, cyl, ball, paint, node } = kit;
 
+  // Lights, kept to eight so every material can use all of them: sky, moon, candle, four torches, one lamp.
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
-  sky.diffuse = new Color3(0.62, 0.7, 1);
-  sky.groundColor = new Color3(0.2, 0.14, 0.12);
-  const moon = new DirectionalLight('moon', new Vector3(0.35, -1, -0.45), scene);
-  moon.position = new Vector3(2, 14, 4);
-  moon.diffuse = new Color3(0.7, 0.78, 1);
-  moon.intensity = 0.55;
-  const lamp = (x: number, y: number, color: string, range: number) => {
-    const light = new PointLight(`lamp${x}-${y}`, new Vector3(x, 1.8, -y), scene);
-    light.diffuse = Color3.FromHexString(color);
-    light.range = range;
+  sky.diffuse = new Color3(0.45, 0.52, 0.85);
+  sky.groundColor = new Color3(0.1, 0.08, 0.1);
+  sky.intensity = 0.2;
+  const moon = new DirectionalLight('moon', new Vector3(0.35, -1, 0.45), scene);
+  moon.position = new Vector3(0, 40, 0);
+  moon.diffuse = new Color3(0.55, 0.65, 1);
+  moon.intensity = 0.45;
+  const candle = new PointLight('candle', new Vector3(22, 1.2, -30), scene);
+  candle.diffuse = new Color3(1, 0.7, 0.38);
+  candle.specular = new Color3(1, 0.7, 0.4);
+  candle.range = CONFIG.candle.range;
+  candle.intensity = CONFIG.candle.intensity;
+  const poojaAt = toWorld(at(1, 22.5, 15.5), 1.3);
+  const pooja = new PointLight('pooja', new Vector3(poojaAt.x, poojaAt.y, poojaAt.z), scene);
+  pooja.diffuse = new Color3(1, 0.62, 0.25);
+  pooja.range = 7;
+  pooja.intensity = 0.8;
+  const torches = ['appachan', 'ammachi', 'uncle', 'aunty'].map((id) => {
+    const light = new SpotLight(`torch-${id}`, Vector3.Zero(), new Vector3(1, -0.2, 0), 1.5, 2, scene);
+    light.diffuse = new Color3(1, 0.92, 0.7);
+    light.range = 9;
+    light.intensity = 0;
     return light;
-  };
-  const lamps = [lamp(12, 8, '#ffb060', 9), lamp(22, 9, '#ff9a70', 6), lamp(12.5, 12.5, '#ff8840', 5)];
-  const phoneTorch = lamp(3, 2, '#cfe6ff', 4);
-  lamps.push(lamp(11.5, 2.5, '#ffc890', 8));
-  new GlowLayer('glow', scene, { blurKernelSize: 24 }).intensity = 0.6;
+  });
+  new GlowLayer('glow', scene, { blurKernelSize: 24 }).intensity = 0.7;
 
-  const house = buildHouse(kit);
-  const shadows = new ShadowGenerator(1024, moon);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.darkness = 0.35;
-  house.forEach((m) => shadows.addShadowCaster(m));
+  const chunks = buildHouse(kit);
+  // Moonlight: the roof and slabs keep it out of the house. The house never moves, so draw it once.
+  const moonShadows = new ShadowGenerator(2048, moon);
+  moonShadows.usePercentageCloserFiltering = true;
+  moonShadows.darkness = 0.4;
+  const casters = chunks.filter((c) => !c.ground).map((c) => c.mesh);
+  casters.forEach((m) => moonShadows.addShadowCaster(m));
+  moonShadows.getShadowMap()!.refreshRate = 0;
+
+  // The candle: a cube shadow map of what is near, so walls hold the light in each room.
+  let candleShadows: ShadowGenerator | null = null;
+  if (!low) {
+    candleShadows = new ShadowGenerator(512, candle);
+    candleShadows.usePoissonSampling = true;
+    candleShadows.bias = 0.012;
+    candleShadows.darkness = 0.05;
+    candleShadows.getShadowMap()!.refreshRate = 2;
+  }
+  const candleList: Mesh[] = [];
+  let listAge = 99;
+  function refreshCandleList(center: Vector3, extra: Mesh[]) {
+    if (!candleShadows) return;
+    const list = candleShadows.getShadowMap()!.renderList!;
+    list.length = 0;
+    for (const m of casters) {
+      const sphere = m.getBoundingInfo().boundingSphere;
+      if (Vector3.Distance(sphere.centerWorld, center) < sphere.radiusWorld + CONFIG.candle.range) list.push(m);
+    }
+    list.push(...extra);
+    candleList.length = 0;
+  }
 
   const person = (who: Who) => {
     const p = buildPerson(kit, who);
-    p.meshes.forEach((m) => shadows.addShadowCaster(m));
+    p.meshes.forEach((m) => moonShadows.addShadowCaster(m));
     return p;
   };
   const player = person('cousin');
@@ -87,29 +119,34 @@ export function createScene(canvas: HTMLCanvasElement) {
   const family = { appachan: person('appachan'), ammachi: person('ammachi'), uncle: person('uncle'), aunty: person('aunty') };
   const dog = buildAnimal(kit, 'dog');
   const cat = buildAnimal(kit, 'cat');
-  box(paint('#7d3b3b'), 0.9, 0.04, 0.7, 7.5, 0.02, -9.5); // Kuttan's mat
+  const mat = toWorld(DOG_MAT);
+  box(paint('#7d3b3b'), 0.9, 0.04, 0.7, mat.x, 0.02, mat.z); // Kuttan's mat
+  const peopleMeshes = [...player.meshes, ...Object.values(family).flatMap((f) => f.meshes), ...kunjumon.meshes, ...dog.root.getChildMeshes() as Mesh[]];
 
   const coneMaterial = new StandardMaterial('torchlight', scene);
   coneMaterial.diffuseColor = Color3.Black();
   coneMaterial.emissiveColor = new Color3(1, 0.85, 0.4);
-  coneMaterial.alpha = 0.22;
+  coneMaterial.alpha = 0.16;
   coneMaterial.backFaceCulling = false;
-  const torch = (name: string) => {
+  coneMaterial.disableLighting = true;
+  const makeCone = (name: string) => {
     const mesh = new Mesh(name, scene);
     mesh.material = coneMaterial;
     return mesh;
   };
-  const cones = { appachan: torch('t1'), ammachi: torch('t2'), uncle: torch('t3'), aunty: torch('t4') };
+  const cones = { appachan: makeCone('t1'), ammachi: makeCone('t2'), uncle: makeCone('t3'), aunty: makeCone('t4') };
 
   // The torch cone is clipped by walls so what you see matches what they see.
   function drawCone(cone: Mesh, a: Adult) {
-    const positions = [a.pos.x, 0.07, -a.pos.y];
+    const lift = heightAt(a.pos) + 0.07;
+    const shift = levelOf(a.pos) * OFFSET;
+    const positions = [a.pos.x - shift, lift, -a.pos.y];
     const indices: number[] = [];
     for (let i = 0; i <= CONE_RAYS; i++) {
       const angle = a.facing + CONFIG.adult.sightHalfAngle * ((2 * i) / CONE_RAYS - 1);
       let d = 0;
       while (d < CONFIG.adult.sightRange && !isWall(a.pos.x + Math.cos(angle) * d, a.pos.y + Math.sin(angle) * d)) d += 0.1;
-      positions.push(a.pos.x + Math.cos(angle) * d, 0.07, -(a.pos.y + Math.sin(angle) * d));
+      positions.push(a.pos.x - shift + Math.cos(angle) * d, lift, -(a.pos.y + Math.sin(angle) * d));
       if (i > 0) indices.push(0, i, i + 1);
     }
     const data = new VertexData();
@@ -160,40 +197,53 @@ export function createScene(canvas: HTMLCanvasElement) {
   let objects: Game['objects'] = [];
   let things: TransformNode[] = [];
   let clock = 0;
-  let heading = Math.PI / 2;
+  let heading = -Math.PI / 2;
+  const lamp = (p: { x: number; y: number }, lift: number) => { const w = toWorld(p, lift); return new Vector3(w.x, w.y, w.z); };
 
   return {
     engine,
     render(state: Game, dt: number, look: Look) {
       clock += dt;
+      const here = levelOf(state.player);
       // Turn smoothly toward the direction of travel.
       const turn = Math.atan2(Math.sin(state.facing - heading), Math.cos(state.facing - heading));
       heading += turn * Math.min(1, dt * 12);
-      player.stand(state.player.x, -state.player.y, heading, dt, state.hiding !== null);
+      const me = toWorld(state.player);
+      player.stand(me.x, me.z, heading, dt, state.hiding !== null, me.y);
       player.meshes.forEach((m) => (m.visibility = state.hiding ? 0.35 : 1));
-      kunjumon.stand(state.kunjumon.pos.x, -state.kunjumon.pos.y, state.kunjumon.facing, dt);
+      const kid = toWorld(state.kunjumon.pos);
+      kunjumon.stand(kid.x, kid.z, state.kunjumon.facing, dt, false, kid.y);
 
       for (const id of Object.keys(family) as Sleeper[]) {
         const model = family[id];
         const adult = state.adults.find((a) => a.id === id);
         model.root.setEnabled(!!adult);
         cones[id].setEnabled(!!adult && isAwake(adult));
+        const torch = torches[Object.keys(family).indexOf(id)];
+        torch.intensity = 0;
         if (!adult) continue;
         if (isAwake(adult)) {
-          model.stand(adult.pos.x, -adult.pos.y, adult.facing, dt);
+          const p = toWorld(adult.pos);
+          model.stand(p.x, p.z, adult.facing, dt, false, p.y);
           drawCone(cones[id], adult);
+          torch.position.set(p.x, p.y + 1.1, p.z);
+          torch.direction.set(Math.cos(adult.facing), -0.25, -Math.sin(adult.facing));
+          torch.intensity = 1.2;
         } else {
           const bed = BEDS[id];
-          model.sleep(bed.x, -bed.y, bed.h, clock, adult.state === 'stir');
+          const lie = toWorld(bed.lie);
+          model.sleep(lie.x, lie.z, lie.y + bed.height, clock, adult.state === 'stir');
         }
       }
 
       const barking = state.dog.barking > 0;
-      dog.root.position.set(state.dog.pos.x, barking ? Math.abs(Math.sin(clock * 12)) * 0.3 : -0.08, -state.dog.pos.y);
+      const woof = toWorld(state.dog.pos);
+      dog.root.position.set(woof.x, woof.y + (barking ? Math.abs(Math.sin(clock * 12)) * 0.3 : -0.08), woof.z);
       dog.head.position.y = barking || state.dog.wake > 0.35 ? 0.54 : 0.28;
       dog.tail.rotation.y = barking ? Math.sin(clock * 20) : 0;
       cat.root.setEnabled(state.cat.left > 0);
-      cat.root.position.set(state.cat.pos.x + 0.6, 0, -state.cat.pos.y);
+      const pinky = toWorld(state.cat.pos);
+      cat.root.position.set(pinky.x + 0.6, pinky.y, pinky.z);
       cat.root.rotation.y = Math.PI;
 
       // A new round places new things, so rebuild when the list changes.
@@ -203,7 +253,8 @@ export function createScene(canvas: HTMLCanvasElement) {
         objects = state.objects;
         things = objects.map((o) => {
           const n = createThing(o.kind);
-          n.position = world(o.pos);
+          const w = toWorld(o.pos);
+          n.position.set(w.x, w.y, w.z);
           return n;
         });
       }
@@ -213,28 +264,39 @@ export function createScene(canvas: HTMLCanvasElement) {
           cyl(tinGold, 0.34, 0.22, 0, 0, 0, tins[i]);
           cyl(paint('#a8262f', 0.3), 0.36, 0.05, 0, 0.12, 0, tins[i]);
         }
-        const height = TIN_HEIGHT[tin.spot.id] ?? (isBlocked(tin.spot.pos.x, tin.spot.pos.y) ? 0.73 : 0.13);
-        tins[i].position = world(tin.spot.pos, height);
-        if (tin.spot.id === 'under-cot') tins[i].position.z -= 0.5; // peeks out in front of the cot
+        const w = toWorld(tin.spot.pos, tin.spot.lift ?? 0.73);
+        tins[i].position.set(w.x, w.y, w.z);
         if (tin.opened) tins[i].getChildMeshes().forEach((m) => (m.material = tinOpen));
       });
       carried.setEnabled(state.hasCake);
-      carried.position = world(state.player, state.hiding ? 0.7 : 1.35);
+      carried.position.set(me.x, me.y + (state.hiding ? 0.7 : 1.35), me.z);
 
-      // Lights: power cuts and the poltergeist.
+      // Lights: the candle, power cuts and the poltergeist.
       const power = !isActive(state, 'powerCut');
       const flicker = isActive(state, 'poltergeist') ? (Math.sin(clock * 37) > 0.2 ? 1 : 0.1) : 1;
-      lamps.forEach((l) => (l.intensity = power ? 0.85 * flicker : 0));
-      sky.intensity = (power ? 0.7 : 0.4) * (0.5 + flicker / 2);
-      phoneTorch.position.set(state.player.x, 1.4, -state.player.y);
-      phoneTorch.intensity = state.hiding ? 0.05 : power ? 0.25 : 0.8;
+      sky.intensity = (power ? 0.2 : 0.13) * (0.5 + flicker / 2);
+      pooja.intensity = (0.75 + Math.sin(clock * 7) * 0.06 + Math.sin(clock * 17.3) * 0.04) * flicker;
+      const flame = player.flame!;
+      flame.computeWorldMatrix(true);
+      const hand = flame.getAbsolutePosition();
+      candle.position.set(hand.x, hand.y + 0.1, hand.z);
+      const shake = 0.88 + Math.sin(clock * 11) * 0.06 + Math.sin(clock * 23.7) * 0.05 + Math.sin(clock * 3.1) * 0.04;
+      candle.intensity = (state.hiding ? 0.25 : CONFIG.candle.intensity) * shake;
+      flame.scaling.set(1, 1.7 * (0.85 + (shake - 0.88) * 3), 1);
+      flame.setEnabled(!state.hiding);
+      listAge += dt;
+      if (candleShadows && listAge > 0.25) {
+        listAge = 0;
+        refreshCandleList(candle.position, peopleMeshes);
+      }
 
       ringCooldown -= dt;
       if (state.loudness > CONFIG.noise.floor && ringCooldown <= 0) {
         const mesh = CreateLines('ring', { points: circle }, scene);
         mesh.color = new Color3(1, 0.8, 0.35);
         const source = state.clanks.length ? state.clanks[state.clanks.length - 1].noise.pos : state.player;
-        mesh.position = world(source, 0.09);
+        const w = toWorld(source, 0.09);
+        mesh.position.set(w.x, w.y, w.z);
         rings.push({ mesh, age: 0, radius: state.loudness * CONFIG.noise.range });
         ringCooldown = 0.25;
       }
@@ -251,11 +313,13 @@ export function createScene(canvas: HTMLCanvasElement) {
       const view = followCamera(state.player, state.hiding ? { ...look, distance: 1.4 } : look);
       reach = view.distance < reach ? view.distance : reach + (view.distance - reach) * Math.min(1, dt * 6);
       const eased = followCamera(state.player, { ...look, distance: reach });
-      camera.position.set(eased.eye.x, eased.eye.height, -eased.eye.y);
-      camera.setTarget(new Vector3(eased.target.x, eased.target.height, -eased.target.y));
+      camera.position.set(eased.eye.x - here * OFFSET, eased.eye.height, -eased.eye.y);
+      camera.setTarget(new Vector3(eased.target.x - here * OFFSET, eased.target.height, -eased.target.y));
       // Fade the cousin when the camera is pushed right up against them.
       if (reach < 0.8) player.meshes.forEach((m) => (m.visibility = 0.15));
       scene.render();
     },
+    /** For debugging: how many lights and meshes the scene holds. */
+    stats: () => ({ lights: scene.lights.length, meshes: scene.meshes.length, chunks: chunks.length, house: HOUSE, floor: FLOOR_H, lamp: lamp({ x: 0, y: 0 }, 0) }),
   };
 }

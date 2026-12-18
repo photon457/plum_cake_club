@@ -55,14 +55,14 @@ describe('Ammachi', () => {
     const g = createGame(3, 'easy');
     g.kunjumon.fed = true;
     g.hasCake = true;
-    g.player = { x: 6.5, y: 6.5 };
+    g.player = { x: 4.5, y: 14.5 };
     g.objects = [];
     const [appachan, ammachi] = g.adults;
     Object.assign(ammachi, { state: 'search', wake: 1, path: [], lookTimer: CONFIG.adult.lookTime });
     run(g, 1 / 60);
     expect(g.cakeChecked).toBe(true);
-    run(g, 25);
+    for (let t = 0; t < 60 && !g.alarmed; t += 1 / 60) run(g, 1 / 60);
     expect(g.alarmed).toBe(true);
-    expect(appachan.wake).toBeGreaterThan(0);
+    expect(appachan.wake).toBe(1);
   });
 });

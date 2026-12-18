@@ -1,7 +1,8 @@
 // Things that make a noise when you step on or through them.
 import type { Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
-import { distance } from './grid';
+import { DOORS, distance } from './grid';
+import { at } from './layout';
 
 export type NoisyKind = 'tumblers' | 'chappals' | 'chairs' | 'scraper' | 'door';
 
@@ -17,25 +18,24 @@ export const NOISY: Record<NoisyKind, { loudness: number; sneak: number; message
 
 const OBJECT_KINDS: NoisyKind[] = ['tumblers', 'chappals', 'chairs', 'scraper'];
 const OBJECT_SPOTS: Vec2[] = [
-  { x: 4.5, y: 6.5 }, { x: 8.5, y: 6.5 }, { x: 14.5, y: 6.5 }, { x: 21.5, y: 6.5 },
-  { x: 5.5, y: 7.5 }, { x: 17.5, y: 7.5 }, { x: 19.5, y: 8.5 }, { x: 9.5, y: 9.5 },
-  { x: 20.5, y: 9.5 }, { x: 3.5, y: 11.5 }, { x: 20.5, y: 11.5 }, { x: 10.5, y: 13.5 },
-];
-// The cousins' own door never creaks, so nobody is punished on the first step.
-const DOORWAYS: Vec2[] = [
-  { x: 12.5, y: 5.5 }, { x: 18.5, y: 5.5 }, { x: 5.5, y: 10.5 }, { x: 12.5, y: 10.5 }, { x: 18.5, y: 10.5 },
+  at(0, 4, 9.5), at(0, 9.5, 9.5), at(0, 12.5, 12), at(0, 3.5, 5), at(0, 16.5, 5.5), at(0, 24.5, 2.5),
+  at(0, 10.5, 15.5), at(0, 17, 15.5), at(0, 3.5, 15), at(0, 23.5, 11.5), at(0, 21.5, 15.5),
+  at(1, 4, 10), at(1, 9.5, 12.5), at(1, 16.5, 11), at(1, 5, 5), at(1, 18.5, 5.5), at(1, 24.5, 3.5),
+  at(1, 11, 15.5), at(1, 18.5, 15.5), at(1, 4, 16),
 ];
 
 function take<T>(pool: T[], count: number, random: () => number): T[] {
   const left = [...pool];
-  return Array.from({ length: count }, () => left.splice(Math.floor(random() * left.length), 1)[0]);
+  return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(random() * left.length), 1)[0]);
 }
 
 export function placeObjects(random: () => number): NoisyObject[] {
   const things = take(OBJECT_SPOTS, CONFIG.objects.count, random).map((pos) => ({
     kind: OBJECT_KINDS[Math.floor(random() * OBJECT_KINDS.length)], pos, touching: false,
   }));
-  const doors = take(DOORWAYS, CONFIG.objects.creakyDoors, random).map((pos) => ({ kind: 'door' as const, pos, touching: false }));
+  // The front door is left alone so the first step inside is not a punishment.
+  const creaky = DOORS.filter((d) => d.y !== 21).map((d) => ({ x: d.x + 0.5 + d.level * 48, y: d.y + 0.5 }));
+  const doors = take(creaky, CONFIG.objects.creakyDoors, random).map((pos) => ({ kind: 'door' as const, pos, touching: false }));
   return [...things, ...doors];
 }
 

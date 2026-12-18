@@ -31,7 +31,7 @@ describe('the night', () => {
 
   it('lets a thrown chappal make noise away from you', () => {
     const g = createGame(1);
-    g.player = { x: 2.5, y: 6.5 };
+    g.player = { x: 21.5, y: 30.5 };
     g.facing = 0;
     stepGame(g, { ...still, throw: true }, 1 / 60);
     expect(g.chappals).toBe(1);

@@ -1,15 +1,16 @@
 // The random things that happen on Christmas Eve. Seeded, so a seed replays the same night.
-import type { GameEventType, Vec2 } from '../../../shared/protocol';
+import type { GameEventType } from '../../../shared/protocol';
 import { CONFIG } from '../config';
 import { alertTo } from './family';
 import type { Game } from './game';
-import { ROOMS } from './grid';
+import type { Vec2 } from '../../../shared/protocol';
+import { FRONT_DOOR, ROOMS, at } from './grid';
 import { TIN_SPOTS } from './spots';
 
 export interface ActiveEvent { type: GameEventType; left: number }
 
 const DURATION: Partial<Record<GameEventType, number>> = { poltergeist: 9, carol: 20, powerCut: 22, bells: 12 };
-const FRONT_DOOR: Vec2 = { x: 8.5, y: 6.5 };
+const HALL: Vec2 = at(0, 9.5, 10.5);
 
 export const isActive = (g: Game, type: GameEventType) => g.events.some((e) => e.type === type);
 
@@ -49,13 +50,13 @@ function start(g: Game, type: GameEventType) {
       const uncle = family('uncle');
       if (!uncle) return;
       g.cues.push({ name: 'phone', pos: uncle.pos });
-      alertTo(uncle, FRONT_DOOR);
+      alertTo(uncle, HALL);
       g.say("Uncle's Gulf call! He is walking to the hall.");
       break;
     }
     case 'cakeMoved': {
       const tin = g.tins.find((t) => t.hasCake && !t.opened);
-      const free = TIN_SPOTS.filter((s) => !g.tins.some((t) => t.spot.id === s.id));
+      const free = TIN_SPOTS.filter((s) => s.upstairs && !g.tins.some((t) => t.spot.id === s.id));
       if (!tin || !free.length) return;
       tin.spot = free[Math.floor(g.random() * free.length)];
       alertTo(family('ammachi')!, tin.spot.pos);
@@ -76,11 +77,11 @@ export function updateEvents(g: Game, dt: number) {
   // Pinky the cat knocks things over.
   if (g.time >= g.nextCat) {
     g.nextCat = g.time + CONFIG.events.catGap * (0.6 + g.random());
-    const at = g.objects[Math.floor(g.random() * g.objects.length)];
-    if (!at) return;
-    g.cat = { pos: { ...at.pos }, left: 4 };
-    g.clanks.push({ noise: { pos: { ...at.pos }, loudness: 0.6 }, left: CONFIG.clank.seconds });
-    g.cues.push({ name: 'meow', pos: at.pos });
+    const spot = g.objects[Math.floor(g.random() * g.objects.length)];
+    if (!spot) return;
+    g.cat = { pos: { ...spot.pos }, left: 4 };
+    g.clanks.push({ noise: { pos: { ...spot.pos }, loudness: 0.6 }, left: CONFIG.clank.seconds });
+    g.cues.push({ name: 'meow', pos: spot.pos });
     g.say('Pinky the cat knocked something over!');
   }
 }

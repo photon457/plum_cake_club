@@ -8,6 +8,7 @@ export const CONFIG = {
     wakeGain: 1.4,      // wake meter per second for full noise at zero distance
     drain: 0.08,        // wake meter lost per quiet second
     stirAt: 0.35,
+    floorFactor: 0.4,   // loudness multiplier for sound through a floor or ceiling
   },
   adult: {
     radius: 0.3, searchSpeed: 1.4, chaseSpeed: 2.2,
@@ -24,8 +25,9 @@ export const CONFIG = {
   chappal: { distance: 5, loudness: 0.85 },
   kunjumon: { notice: 3.5, patience: 6, speed: 1.6, yell: 0.95 },
   objects: { count: 6, creakyDoors: 3, reach: 0.55 },
-  round: { seconds: 480 }, // midnight to the 5 am rooster
-  interact: { reach: 1.3, tins: 4 },
+  candle: { range: 9, intensity: 1.7 },
+  round: { seconds: 600 }, // midnight to the 5 am rooster
+  interact: { reach: 1.3, tins: 5 },
   cake: { carryNoiseBoost: 1.8, smellRange: 6 },
   breath: { range: 2.2, seconds: 5, maxNoise: 0.08 },
   clank: { openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },

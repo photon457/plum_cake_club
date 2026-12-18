@@ -8,7 +8,7 @@ import { createMinimap } from './ui/minimap';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
 import { isActive } from './sim/events';
 import { type Cue, type Difficulty, type Game, FAMILY_NAMES, answerExcuse, choiceAt, createGame, scoreOf, smell, stepGame } from './sim/game';
-import { ROOMS, distance } from './sim/grid';
+import { ROOMS, distance, levelOf, shiftLevel } from './sim/grid';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el('game') as HTMLCanvasElement;
@@ -17,8 +17,8 @@ const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
 const keys = new Set<string>();
 const pressed = new Set<string>(); // keys that act once per press
-// Where the camera looks. It starts facing the cousins' door.
-const look: Look = { yaw: Math.PI / 2, pitch: 0.3, distance: 2.8 };
+// Where the camera looks. It starts facing the house, north of the gate.
+const look: Look = { yaw: -Math.PI / 2, pitch: 0.3, distance: 2.8 };
 
 function turn(dx: number, dy: number) {
   look.yaw += dx * 0.0028;
@@ -68,10 +68,12 @@ const axis = (minus: string[], plus: string[]) =>
 
 /** Plays a sound, quieter and to one side the further it is from the player. */
 function playCue(cue: Cue) {
-  const far = distance(cue.pos, state.player);
+  // A sound from the other floor comes through the ceiling: quieter, as if directly above or below.
+  const pos = shiftLevel(cue.pos, levelOf(cue.pos), levelOf(state.player));
+  const far = distance(pos, state.player) + (levelOf(cue.pos) === levelOf(state.player) ? 0 : 6);
   const everywhere = ['carol', 'bells', 'ghost', 'powerCut', 'win', 'lose', 'cake', 'key'].includes(cue.name);
   const volume = everywhere ? 0.8 : Math.max(0.12, 1 - far / 18);
-  const pan = everywhere ? 0 : (cue.pos.x - state.player.x) / 10;
+  const pan = everywhere ? 0 : (pos.x - state.player.x) / 10;
   sfx?.play(cue.name, volume, pan);
   if (!cue.text) return;
   const who = cue.name.startsWith('voice-') ? (cue.name.slice(6) as keyof typeof FAMILY_NAMES) : null;
@@ -89,7 +91,9 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
   snoreIn -= dt;
   const appachan = state.adults[0];
   if (snoreIn <= 0 && appachan.state === 'sleep') {
-    sfx?.play('snore', Math.max(0, 0.8 - distance(appachan.pos, state.player) / 20), (appachan.pos.x - state.player.x) / 10);
+    const heard = shiftLevel(appachan.pos, levelOf(appachan.pos), levelOf(state.player));
+    const floors = levelOf(appachan.pos) === levelOf(state.player) ? 0 : 6;
+    sfx?.play('snore', Math.max(0, 0.8 - (distance(heard, state.player) + floors) / 20), (heard.x - state.player.x) / 10);
     snoreIn = 4.5;
   }
   cricketIn -= dt;
@@ -107,7 +111,10 @@ const excuseInput = el('excuse-text') as HTMLInputElement;
 let asking: { game: Game; left: number; sent: boolean; recording: Promise<string> | null } | null = null;
 
 function roomName() {
-  return ROOMS.reduce((a, b) => (distance(state.player, a.pos) < distance(state.player, b.pos) ? a : b)).name;
+  const here = levelOf(state.player);
+  const rooms = ROOMS.filter((r) => levelOf(r.pos) === here);
+  if (here === 0 && state.player.y > 21) return 'the verandah';
+  return rooms.reduce((a, b) => (distance(state.player, a.pos) < distance(state.player, b.pos) ? a : b)).name;
 }
 
 function openExcuse() {
@@ -250,7 +257,7 @@ function drawHud() {
   // Midnight to 5 am, squeezed into one round.
   const minutes = Math.floor((state.time / CONFIG.round.seconds) * 300);
   el('clock').textContent = `${Math.floor(minutes / 60) || 12}:${String(minutes % 60).padStart(2, '0')} am`;
-  el('goal').textContent = state.hasCake ? "Take the cake to the cousins' room" : state.hasKey ? 'You have the key. Find the cake.' : 'Find the plum cake';
+  el('goal').textContent = `${levelOf(state.player) ? 'First floor' : 'Ground floor'} · ${state.hasCake ? 'Run back to the gate with the cake' : state.hasKey ? 'You have the key. Find the cake upstairs' : 'Find the plum cake upstairs'}`;
   el('chappals').textContent = String(state.chappals);
 
   const choice = choiceAt(state);
@@ -283,7 +290,7 @@ function start() {
   el('overlay').hidden = true;
   el('hud').hidden = false;
   (document.activeElement as HTMLElement | null)?.blur();
-  Object.assign(look, { yaw: Math.PI / 2, pitch: 0.3 });
+  Object.assign(look, { yaw: -Math.PI / 2, pitch: 0.3 });
   playing = true;
   captureMouse();
 }
@@ -329,6 +336,8 @@ view.engine.runRenderLoop(() => {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: () => state,
+    look,
+    stats: () => view.stats(),
     step(seconds: number) {
       for (let t = 0; t < seconds && playing; t += 1 / 60) { update(1 / 60); view.render(state, 1 / 60, look); }
       view.render(state, 0, look);

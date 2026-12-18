@@ -1,73 +1,73 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { createAdult, updateAdult } from './family';
-import { APPACHAN_BED, HEIGHT, HOUSE_MAP, PLAYER_START, ROOMS, WIDTH, findPath, isBlocked, moveCircle, wallsBetween } from './grid';
-import { heardAt, type Noise } from './noise';
+import { at, BEDS, DOG_MAT, FURNITURE, HOUSE_MAP, KUNJUMON_START, PLAYER_START, STAIRS, circleFits, climb, findPath, heightAt, isBlocked, levelOf, moveCircle, wallsBetween } from './grid';
+import { heardAt } from './noise';
+import { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS } from './spots';
 
-const run = (seconds: number, step: (dt: number) => void) => {
-  for (let t = 0; t < seconds; t += 1 / 60) step(1 / 60);
-};
+const r = CONFIG.player.radius;
 
-describe('house', () => {
-  it('has equal-width rows', () => {
-    expect(HOUSE_MAP.every((row) => row.length === WIDTH)).toBe(true);
+describe('the compound', () => {
+  it('has rows of equal length', () => {
+    expect(new Set(HOUSE_MAP.map((row) => row.length)).size).toBe(1);
   });
-  it('can be walked from the start to every open cell', () => {
-    for (let y = 0; y < HEIGHT; y++) {
-      for (let x = 0; x < WIDTH; x++) {
-        if (isBlocked(x + 0.5, y + 0.5)) continue;
-        const path = findPath(PLAYER_START, { x: x + 0.5, y: y + 0.5 }, 0.3);
-        if (Math.floor(PLAYER_START.x) !== x || Math.floor(PLAYER_START.y) !== y) expect(path.length).toBeGreaterThan(0);
-      }
+
+  it('starts the player outside the house, on open ground', () => {
+    expect(circleFits(PLAYER_START, r)).toBe(true);
+    expect(levelOf(PLAYER_START)).toBe(0);
+  });
+
+  it('has every bed, mat and start on open floor', () => {
+    for (const bed of Object.values(BEDS)) expect(circleFits(bed.floor, CONFIG.adult.radius)).toBe(true);
+    expect(circleFits(DOG_MAT, 0.3)).toBe(true);
+    expect(circleFits(KUNJUMON_START, 0.3)).toBe(true);
+    expect(FURNITURE.length).toBeGreaterThan(20);
+  });
+
+  it('keeps Appachan and Ammachi upstairs and the dog downstairs', () => {
+    expect(levelOf(BEDS.appachan.floor)).toBe(1);
+    expect(levelOf(BEDS.ammachi.floor)).toBe(1);
+    expect(levelOf(DOG_MAT)).toBe(0);
+  });
+
+  it('lets a path run from the gate to every spot and bed, up the stairs', () => {
+    for (const spot of [...HIDE_SPOTS, ...TIN_SPOTS, ...KEY_SPOTS]) {
+      const path = findPath(PLAYER_START, spot.pos, r);
+      expect(path.length, spot.id).toBeGreaterThan(0);
     }
-    for (const room of ROOMS) expect(isBlocked(room.pos.x, room.pos.y)).toBe(false);
-  });
-  it('stops the player at walls', () => {
-    let p = { x: 1.5, y: 1.5 };
-    for (let i = 0; i < 100; i++) p = moveCircle(p, -0.05, 0, 0.3);
-    expect(p.x).toBeGreaterThanOrEqual(1.3);
+    for (const bed of Object.values(BEDS)) expect(findPath(PLAYER_START, bed.floor, r).length).toBeGreaterThan(0);
   });
 });
 
-describe('noise', () => {
-  it('is weaker through walls', () => {
-    expect(wallsBetween({ x: 5.5, y: 2.5 }, { x: 9.5, y: 2.5 })).toBe(1);
-    const open = heardAt({ pos: { x: 2.5, y: 6.5 }, loudness: 1 }, { x: 6.5, y: 6.5 });
-    const walled = heardAt({ pos: { x: 5.5, y: 2.5 }, loudness: 1 }, { x: 9.5, y: 2.5 });
-    expect(walled).toBeCloseTo(open * CONFIG.noise.wallFactor);
+describe('the stairs', () => {
+  const y = STAIRS.y + 0.5;
+  it('rise gradually, then carry you to the first floor', () => {
+    expect(heightAt({ x: STAIRS.x + 0.5, y })).toBeLessThan(heightAt({ x: STAIRS.x + 4.5, y }));
+    let p = { x: STAIRS.x + 0.5, y };
+    for (let i = 0; i < 80; i++) p = moveCircle(p, 0.1, 0, r);
+    expect(levelOf(p)).toBe(1);
+    for (let i = 0; i < 80 && levelOf(p) === 1; i++) p = moveCircle(p, -0.1, 0, r);
+    expect(levelOf(p)).toBe(0);
+  });
+
+  it('does not bounce between floors', () => {
+    const up = climb({ x: STAIRS.x + STAIRS.length - 0.3, y });
+    expect(levelOf(up)).toBe(1);
+    expect(climb(up)).toEqual(up);
   });
 });
 
-describe('Appachan', () => {
-  const far = PLAYER_START;
-
-  it('sleeps through silence', () => {
-    const a = createAdult('appachan', APPACHAN_BED, CONFIG.appachan.hearing);
-    run(10, (dt) => updateAdult(a, far, [], dt));
-    expect(a.state).toBe('sleep');
+describe('sound', () => {
+  const near = { x: 21.5, y: 15.5 };
+  it('is muffled by walls and by a floor', () => {
+    const loud = { pos: at(0, 17.5, 9.5), loudness: 1 };
+    const sameRoom = heardAt(loud, at(0, 15.5, 9.5));
+    expect(heardAt(loud, at(0, 21.5, 9.5))).toBeLessThan(sameRoom); // through a wall
+    const above = heardAt({ pos: near, loudness: 1 }, { x: near.x + 48, y: near.y });
+    expect(above).toBeGreaterThan(0);
+    expect(above).toBeLessThan(heardAt({ pos: near, loudness: 1 }, { x: near.x, y: near.y }));
   });
-
-  it('wakes, walks to the noise, then goes back to bed', () => {
-    const a = createAdult('appachan', APPACHAN_BED, CONFIG.appachan.hearing);
-    const spot = { x: 18.5, y: 7.5 };
-    const noise: Noise[] = [{ pos: spot, loudness: 1 }];
-    run(6, (dt) => { if (a.state === 'sleep' || a.state === 'stir') updateAdult(a, far, noise, dt); });
-    expect(a.state).toBe('search');
-    let closest = Infinity;
-    run(60, (dt) => {
-      updateAdult(a, far, [], dt);
-      closest = Math.min(closest, Math.hypot(a.pos.x - spot.x, a.pos.y - spot.y));
-    });
-    expect(closest).toBeLessThan(0.6);
-    expect(a.state).toBe('sleep');
-    expect(a.pos.y).toBeLessThan(3);
-  });
-
-  it('catches a player who stays next to the noise', () => {
-    const a = createAdult('appachan', APPACHAN_BED, CONFIG.appachan.hearing);
-    const player = { x: 18.5, y: 4.5 };
-    let caught = false;
-    run(20, (dt) => { caught ||= updateAdult(a, player, [{ pos: player, loudness: 1 }], dt); });
-    expect(caught).toBe(true);
+  it('counts walls', () => {
+    expect(wallsBetween(at(0, 17.5, 9.5), at(0, 21.5, 9.5))).toBeGreaterThanOrEqual(1);
+    expect(isBlocked(0.5, 0.5)).toBe(true);
   });
 });

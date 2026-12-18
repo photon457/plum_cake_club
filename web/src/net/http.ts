@@ -1,7 +1,7 @@
 // Calls to the backend's HTTP API. Set VITE_API_URL in web/.env.local to turn them on.
 // Without it, or when a call fails or is slow, the game uses its own stand-ins.
 import type { ExcuseRequest, ExcuseResponse, GameEndRequest, GameEndResponse } from '../../../shared/protocol';
-import { judgeExcuse, writeDiary } from '../sim/excuse';
+import { judgeExcuse, verdict, writeDiary } from '../sim/excuse';
 
 const API = import.meta.env.VITE_API_URL as string | undefined;
 export const hasBackend = Boolean(API);
@@ -17,19 +17,27 @@ async function post(path: string, body: unknown): Promise<Record<string, unknown
   return response.json();
 }
 
-const audio = (url: unknown) => (typeof url === 'string' && url.startsWith('https://') ? url : undefined);
+const audio = (url: unknown) =>
+  (typeof url === 'string' && /^(https:\/\/|data:audio\/mpeg;base64,)/.test(url) ? url : undefined);
 
-/** `typed` is only used by the stand-in judge. */
+/** One turn of the talk. A typed line is used instead of the recording. The stand-in always decides at once. */
 export async function askAmmachi(request: ExcuseRequest, typed: string): Promise<ExcuseResponse> {
-  if (API && request.audioBase64) {
+  if (API && (request.audioBase64 || typed.trim())) {
     try {
-      const data = await post('/excuse', request);
-      if (typeof data.believed === 'boolean' && typeof data.reply === 'string') {
-        return { believed: data.believed, reply: data.reply.slice(0, 300), audioUrl: audio(data.audioUrl) };
+      const data = await post('/excuse', { ...request, text: typed.trim() });
+      if (typeof data.done === 'boolean' && typeof data.believed === 'boolean' && typeof data.reply === 'string') {
+        return {
+          done: data.done, believed: data.believed, reply: data.reply.slice(0, 300),
+          heard: typeof data.heard === 'string' ? data.heard.slice(0, 300) : undefined, audioUrl: audio(data.audioUrl),
+        };
       }
     } catch (error) {
       console.warn('Excuse service unavailable', error);
     }
+  }
+  // A spoken excuse the server could not hear must not count as silence.
+  if (!typed.trim() && request.audioBase64) {
+    return Math.random() < 0.5 ? verdict(true, 'ammachi-unheard') : verdict(false, 'ammachi-mumble');
   }
   return judgeExcuse(typed, request.holdingCake);
 }

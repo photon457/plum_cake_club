@@ -29,11 +29,15 @@ export const CONFIG = {
   round: { seconds: 600 }, // midnight to the 5 am rooster
   interact: { reach: 1.3, tins: 5 },
   cake: { carryNoiseBoost: 1.8, smellRange: 6 },
+  excuse: { seconds: 90 }, // playing together, a cousin who never answers is sent to bed
+  net: { sendEvery: 0.1, maxStep: 4, silence: 1.5 }, // seconds between updates; furthest believable move; when a guest counts as idle
+  cousinColors: ['#c9303a', '#2a5aa8', '#e8b04b', '#6a4a8a'], // the others' shirts and map dots, by place in the room
   breath: { range: 2.2, seconds: 5, maxNoise: 0.08, snoreMin: 0.14, snoreMax: 0.3, snoreSeconds: 1.6 },
   clank: { snack: 0.4, openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },
   mic: {
     calibrationSeconds: 3,
     marginDb: 10,       // this far above room silence counts as nothing (lets whispers through)
     spanDb: 30,         // margin + span = full volume
+    pauseSeconds: 1.2,  // this much quiet after speaking ends the player's turn
   },
 };

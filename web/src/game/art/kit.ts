@@ -85,3 +85,23 @@ export function mergeByMaterial(meshes: Mesh[]): Mesh[] {
   for (const m of meshes) groups.set(m.material, [...(groups.get(m.material) ?? []), m]);
   return [...groups.values()].map((group) => Mesh.MergeMeshes(group, true, true)!);
 }
+
+export interface Chunk { mesh: Mesh; level: 0 | 1; ground: boolean }
+
+/** Joins still meshes into one per material per 14 m square, so the house draws quickly but can still be culled. */
+export function mergeChunks(meshes: Mesh[], levelHeight: number, flat: Set<unknown>, size = 14): Chunk[] {
+  const groups = new Map<string, Mesh[]>();
+  for (const m of meshes) {
+    m.computeWorldMatrix(true);
+    const c = m.getBoundingInfo().boundingBox.centerWorld;
+    const level = c.y >= levelHeight - 0.3 ? 1 : 0;
+    const key = `${m.material?.uniqueId}|${Math.floor(c.x / size)}|${Math.floor(c.z / size)}|${level}`;
+    groups.set(key, [...(groups.get(key) ?? []), m]);
+  }
+  return [...groups.values()].map((group) => {
+    const level = group[0].getBoundingInfo().boundingBox.centerWorld.y >= levelHeight - 0.3 ? 1 : 0;
+    const ground = flat.has(group[0].material);
+    const mesh = Mesh.MergeMeshes(group, true, true)!;
+    return { mesh, level: level as 0 | 1, ground };
+  });
+}

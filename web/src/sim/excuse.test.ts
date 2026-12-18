@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { judgeExcuse, writeDiary } from './excuse';
+import { at } from './grid';
 import { answerExcuse, createGame, stepGame } from './game';
 
 const caughtGame = () => {
   const g = createGame(3, 'easy');
   g.hasCake = true;
-  g.player = { x: 18.5, y: 7.5 };
+  g.player = at(1, 4.5, 3.5);
   g.objects = [];
-  Object.assign(g.adults[0], { state: 'search', wake: 1, pos: { x: 18, y: 7.5 }, facing: 0 });
+  Object.assign(g.adults[0], { state: 'search', wake: 1, pos: at(1, 4, 3.5), facing: 0 });
   stepGame(g, { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 }, 1 / 60);
   return g;
 };
@@ -26,6 +27,7 @@ describe('talking your way out', () => {
     expect(g.over).toBeNull();
     expect(g.hasCake).toBe(false);
     expect(g.adults.every((a) => a.state === 'sleep')).toBe(true);
+    expect(g.player.y).toBeGreaterThan(25);
   });
 
   it('ends the night if not believed', () => {

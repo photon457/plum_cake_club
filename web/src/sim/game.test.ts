@@ -31,7 +31,7 @@ describe('cake hunt', () => {
     expect(createGame(7).tins).toEqual(createGame(7).tins);
   });
 
-  it('needs the key, then wins back in the cousins room', () => {
+  it('needs the key, then wins back at the gate', () => {
     const g = createGame(3);
     const tin = g.tins.find((t) => t.hasCake)!;
     g.player = beside(tin.spot);
@@ -43,9 +43,13 @@ describe('cake hunt', () => {
     g.player = beside(tin.spot);
     press(g);
     expect(g.hasCake).toBe(true);
-    g.player = { ...PLAYER_START };
+    g.player = { x: PLAYER_START.x, y: PLAYER_START.y - 1 };
     run(g, 0.1);
     expect(g.over?.win).toBe(true);
+  });
+
+  it('always keeps the cake upstairs', () => {
+    for (let seed = 0; seed < 60; seed++) expect(createGame(seed).tins.find((t) => t.hasCake)!.spot.upstairs).toBe(true);
   });
 
   it('is lost at dawn', () => {

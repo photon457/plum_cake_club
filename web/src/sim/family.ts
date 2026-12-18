@@ -2,7 +2,7 @@
 // Runs on the host only. Pure logic so it can be tested without a browser.
 import type { FamilyId, FamilyState, Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
-import { distance, findPath, moveCircle, wallsBetween } from './grid';
+import { distance, findPath, levelOf, moveCircle, shiftLevel, wallsBetween } from './grid';
 import { heardAt, type Noise } from './noise';
 
 export interface Adult {
@@ -31,7 +31,7 @@ export const isAwake = (a: Adult) => a.state !== 'sleep' && a.state !== 'stir';
 export function canSee(a: Adult, p: Vec2): boolean {
   if (!isAwake(a)) return false;
   const d = distance(a.pos, p);
-  if (d > CONFIG.adult.sightRange || wallsBetween(a.pos, p) > 0) return false;
+  if (levelOf(a.pos) !== levelOf(p) || d > CONFIG.adult.sightRange || wallsBetween(a.pos, p) > 0) return false;
   const angle = Math.atan2(p.y - a.pos.y, p.x - a.pos.x) - a.facing;
   return Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= CONFIG.adult.sightHalfAngle;
 }
@@ -54,7 +54,9 @@ export function alertTo(a: Adult, target: Vec2) {
 function walk(a: Adult, speed: number, dt: number): boolean {
   let budget = speed * dt;
   while (budget > 0 && a.path.length) {
-    const next = a.path[0];
+    // A waypoint on the other floor means "go to the stairs": aim at the same spot on this floor.
+    const here = levelOf(a.pos);
+    const next = shiftLevel(a.path[0], levelOf(a.path[0]), here);
     const d = distance(a.pos, next);
     if (d < 0.05) { a.path.shift(); continue; }
     const step = Math.min(budget, d, 0.2);
@@ -117,5 +119,5 @@ export function updateAdult(a: Adult, player: Vec2, noises: Noise[], dt: number,
     return false;
   }
 
-  return !hidden && distance(a.pos, player) <= CONFIG.adult.catchDistance && wallsBetween(a.pos, player) === 0;
+  return !hidden && levelOf(a.pos) === levelOf(player) && distance(a.pos, player) <= CONFIG.adult.catchDistance && wallsBetween(a.pos, player) === 0;
 }

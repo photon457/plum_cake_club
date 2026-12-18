@@ -14,6 +14,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -25,39 +26,40 @@ import type { Game } from '../sim/game';
 import { BEDS, DOG_MAT, OFFSET, at, heightAt, isWall, levelOf, toWorld } from '../sim/grid';
 import type { NoisyKind } from '../sim/objects';
 import { buildAnimal, buildPerson, type Who } from './art/characters';
-import { buildHouse } from './art/house';
 import { createKit } from './art/kit';
+import { loadModels, placeFurniture, spawnProp } from './art/models';
 import { type Look, followCamera } from './follow';
 
 const CONE_RAYS = 24;
 type Sleeper = keyof typeof BEDS;
 
-export function createScene(canvas: HTMLCanvasElement) {
+export async function createScene(canvas: HTMLCanvasElement) {
   const low = new URLSearchParams(location.search).has('low'); // ?low skips the candle's shadows
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.025, 0.035, 0.07, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.035;
+  scene.fogDensity = 0.022;
   scene.fogColor = new Color3(0.025, 0.035, 0.07);
   const camera = new FreeCamera('camera', new Vector3(22, 3, -34), scene);
   camera.inputs.clear(); // main.ts drives the view from the mouse
   camera.minZ = 0.05;
-  camera.maxZ = 90;
+  camera.maxZ = 150;
   camera.fov = 1.05;
   let reach = 2; // eased, so pulling in and out of corners is smooth
   const kit = createKit(scene);
-  const { box, cyl, ball, paint, node } = kit;
+  const { box, paint } = kit;
+  const models = await loadModels(scene);
 
   // Lights, kept to eight so every material can use all of them: sky, moon, candle, four torches, one lamp.
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
   sky.diffuse = new Color3(0.45, 0.52, 0.85);
-  sky.groundColor = new Color3(0.1, 0.08, 0.1);
-  sky.intensity = 0.15;
-  const moon = new DirectionalLight('moon', new Vector3(0.35, -1, 0.45), scene);
+  sky.groundColor = new Color3(0.16, 0.13, 0.15);
+  sky.intensity = 0.3;
+  const moon = new DirectionalLight('moon', new Vector3(0.35, -0.8, -0.25), scene);
   moon.position = new Vector3(0, 40, 0);
   moon.diffuse = new Color3(0.55, 0.65, 1);
-  moon.intensity = 0.32;
+  moon.intensity = 0.5;
   const candle = new PointLight('candle', new Vector3(22, 1.2, -30), scene);
   candle.diffuse = new Color3(1, 0.7, 0.38);
   candle.specular = new Color3(1, 0.7, 0.4);
@@ -77,13 +79,14 @@ export function createScene(canvas: HTMLCanvasElement) {
   });
   new GlowLayer('glow', scene, { blurKernelSize: 24 }).intensity = 0.7;
 
-  const chunks = buildHouse(kit);
+  const furniture = placeFurniture(models);
   // Moonlight: the roof and slabs keep it out of the house. The house never moves, so draw it once.
   const moonShadows = new ShadowGenerator(2048, moon);
   moonShadows.usePercentageCloserFiltering = true;
   moonShadows.darkness = 0.4;
-  const casters = chunks.filter((c) => !c.ground).map((c) => c.mesh);
-  casters.forEach((m) => moonShadows.addShadowCaster(m));
+  // The yard and house cast moon shadows; furniture only matters to the candle.
+  const casters = [...models.casters, ...(furniture as Mesh[])];
+  models.casters.forEach((m) => moonShadows.addShadowCaster(m));
   moonShadows.getShadowMap()!.refreshRate = 0;
 
   // The candle: a cube shadow map of what is near, so walls hold the light in each room.
@@ -108,18 +111,18 @@ export function createScene(canvas: HTMLCanvasElement) {
   }
 
   const person = (who: Who) => {
-    const p = buildPerson(kit, who);
+    const p = buildPerson(models, who);
     p.meshes.forEach((m) => moonShadows.addShadowCaster(m));
     return p;
   };
   const player = person('cousin');
   const kunjumon = person('kunjumon');
   const family = { appachan: person('appachan'), ammachi: person('ammachi'), uncle: person('uncle'), aunty: person('aunty') };
-  const dog = buildAnimal(kit, 'dog');
-  const cat = buildAnimal(kit, 'cat');
+  const dog = buildAnimal(models, 'dog');
+  const cat = buildAnimal(models, 'cat');
   const mat = toWorld(DOG_MAT);
   box(paint('#7d3b3b'), 0.9, 0.04, 0.7, mat.x, 0.02, mat.z); // Kuttan's mat
-  const peopleMeshes = [...player.meshes, ...Object.values(family).flatMap((f) => f.meshes), ...kunjumon.meshes, ...dog.root.getChildMeshes() as Mesh[]];
+  const peopleMeshes = [...player.meshes, ...Object.values(family).flatMap((f) => f.meshes), ...kunjumon.meshes, ...dog.root.getChildMeshes() as Mesh[], ...cat.root.getChildMeshes() as Mesh[]];
 
   const coneMaterial = new StandardMaterial('torchlight', scene);
   coneMaterial.diffuseColor = Color3.Black();
@@ -153,41 +156,29 @@ export function createScene(canvas: HTMLCanvasElement) {
     data.applyToMesh(cone, true);
   }
 
-  function createThing(kind: NoisyKind): TransformNode {
-    const n = node(kind);
-    const steel = paint('#c3ccd6', 0.12, 0.8);
-    if (kind === 'tumblers') {
-      for (const [x, y, z] of [[-0.12, 0.11, 0], [0.12, 0.11, 0.05], [0, 0.33, 0.02], [0.02, 0.11, -0.16]]) cyl(steel, 0.17, 0.22, x, y, z, n, 0.21);
-    } else if (kind === 'chappals') {
-      ['#2e6fb0', '#2e6fb0', '#c2452d', '#c2452d'].forEach((c, i) => {
-        const sole = box(paint(c, 0.15), 0.3, 0.04, 0.13, (i % 2) * 0.2 - 0.1, 0.03 + i * 0.012, i * 0.12 - 0.18, n);
-        sole.rotation.y = i * 0.7;
-        box(paint('#222222'), 0.03, 0.04, 0.12, 0.06, 0.04, 0, sole);
-      });
-    } else if (kind === 'chairs') {
-      const red = paint('#d8342c', 0.12, 0.4);
-      for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) cyl(red, 0.06, 0.45, x, 0.22, z, n);
-      for (const y of [0.42, 0.52, 0.62]) box(red, 0.5, 0.05, 0.5, 0, y, 0, n);
-      box(red, 0.06, 0.45, 0.5, -0.24, 0.85, 0, n);
-    } else if (kind === 'scraper') {
-      box(paint('#7a4a26'), 0.6, 0.14, 0.22, 0, 0.07, 0, n);
-      cyl(steel, 0.05, 0.25, 0.28, 0.2, 0, n);
-      cyl(steel, 0.18, 0.04, 0.34, 0.34, 0, n).rotation.z = -1;
-    } else {
-      // A creaky door standing ajar, with its worn threshold.
-      box(paint('#3a2415'), 0.95, 0.03, 0.95, 0, 0.015, 0, n);
-      box(paint('#7a4b28'), 0.07, 1.9, 0.7, -0.36, 0.95, 0.1, n).rotation.y = 0.12;
-      ball(paint('#e8b04b', 0.3), 0.07, -0.28, 0.95, 0.34, n);
-    }
-    return n;
-  }
+  const propAt = (name: string) => spawnProp(models, name, 0, 0, 0)!;
+  const createThing = (kind: NoisyKind): TransformNode => propAt(kind);
 
-  const tinGold = paint('#d4ab2c', 0.3, 0.7);
   const tinOpen = paint('#55514a');
   const tins: TransformNode[] = [];
-  const carried = node('cake');
-  cyl(paint('#5a2d14'), 0.34, 0.16, 0, 0, 0, carried);
-  for (let i = 0; i < 6; i++) ball(paint('#f0d9a8'), 0.06, Math.cos(i) * 0.1, 0.09, Math.sin(i) * 0.1, carried);
+  const carried = propAt('cake');
+  carried.scaling.setAll(1.4);
+
+  // Fireflies drifting over the yard, the canal and the fields; one shared sphere, many instances.
+  const flyMaterial = new StandardMaterial('firefly', scene);
+  flyMaterial.disableLighting = true;
+  flyMaterial.diffuseColor = Color3.Black();
+  flyMaterial.emissiveColor = new Color3(0.8, 1, 0.3);
+  flyMaterial.fogEnabled = false;
+  const flySource = MeshBuilder.CreateSphere('firefly', { diameter: 0.07, segments: 3 }, scene);
+  flySource.material = flyMaterial;
+  flySource.isVisible = false;
+  const flies = Array.from({ length: 48 }, (_, i) => ({
+    mesh: flySource.createInstance(`firefly${i}`),
+    x: -6 + Math.random() * 56, z: 6 - Math.random() * 58, y: 0.5 + Math.random() * 2.2,
+    phase: Math.random() * 6.28, speed: 0.25 + Math.random() * 0.5,
+  }));
+  flies.forEach((f) => { f.mesh.isPickable = false; });
 
   const circle = Array.from({ length: 49 }, (_, i) => new Vector3(Math.cos((i / 48) * 2 * Math.PI), 0, Math.sin((i / 48) * 2 * Math.PI)));
   const rings: { mesh: ReturnType<typeof CreateLines>; age: number; radius: number }[] = [];
@@ -199,8 +190,13 @@ export function createScene(canvas: HTMLCanvasElement) {
 
   return {
     engine,
+    scene,
     render(state: Game, dt: number, look: Look) {
       clock += dt;
+      for (const f of flies) {
+        f.mesh.position.set(f.x + Math.sin(clock * f.speed + f.phase) * 1.8, f.y + Math.sin(clock * f.speed * 1.7 + f.phase * 2) * 0.35, f.z + Math.cos(clock * f.speed * 0.8 + f.phase) * 1.8);
+        f.mesh.isVisible = Math.sin(clock * 2.2 + f.phase * 5) > -0.25; // they blink
+      }
       const here = levelOf(state.player);
       // Turn smoothly toward the direction of travel.
       const turn = Math.atan2(Math.sin(state.facing - heading), Math.cos(state.facing - heading));
@@ -236,8 +232,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       const barking = state.dog.barking > 0;
       const woof = toWorld(state.dog.pos);
       dog.root.position.set(woof.x, woof.y + (barking ? Math.abs(Math.sin(clock * 12)) * 0.3 : -0.08), woof.z);
-      dog.head.position.y = barking || state.dog.wake > 0.35 ? 0.54 : 0.28;
-      dog.tail.rotation.y = barking ? Math.sin(clock * 20) : 0;
+      dog.root.rotation.z = barking ? Math.sin(clock * 20) * 0.06 : 0;
       cat.root.setEnabled(state.cat.left > 0);
       const pinky = toWorld(state.cat.pos);
       cat.root.position.set(pinky.x + 0.6, pinky.y, pinky.z);
@@ -257,9 +252,9 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
       state.tins.forEach((tin, i) => {
         if (!tins[i]) {
-          tins[i] = node(`tin${i}`);
-          cyl(tinGold, 0.34, 0.22, 0, 0, 0, tins[i]);
-          cyl(paint('#a8262f', 0.3), 0.36, 0.05, 0, 0.12, 0, tins[i]);
+          // A clone per tin, so an opened one can swap to a dull material.
+          tins[i] = spawnProp(models, 'tin', 0, 0, 0, (name) => models.materials.get(name) ?? null)!;
+          tins[i].scaling.setAll(1.6);
         }
         const w = toWorld(tin.spot.pos, tin.spot.lift ?? 0.73);
         tins[i].position.set(w.x, w.y, w.z);
@@ -271,7 +266,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       // Lights: the candle, power cuts and the poltergeist.
       const power = !isActive(state, 'powerCut');
       const flicker = isActive(state, 'poltergeist') ? (Math.sin(clock * 37) > 0.2 ? 1 : 0.1) : 1;
-      sky.intensity = (power ? 0.15 : 0.1) * (0.5 + flicker / 2);
+      sky.intensity = (power ? 0.3 : 0.18) * (0.5 + flicker / 2);
       pooja.intensity = (0.75 + Math.sin(clock * 7) * 0.06 + Math.sin(clock * 17.3) * 0.04) * flicker;
       const flame = player.flame!;
       flame.computeWorldMatrix(true);
@@ -317,6 +312,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       scene.render();
     },
     /** For debugging: how many lights and meshes the scene holds. */
-    stats: () => ({ lights: scene.lights.length, meshes: scene.meshes.length, chunks: chunks.length }),
+    stats: () => ({ lights: scene.lights.length, meshes: scene.meshes.length, active: scene.getActiveMeshes().length, tris: Math.round(scene.getActiveIndices() / 3) }),
+    models,
   };
 }

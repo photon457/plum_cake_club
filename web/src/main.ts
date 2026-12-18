@@ -12,7 +12,7 @@ import { ROOMS, distance, levelOf, shiftLevel } from './sim/grid';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el('game') as HTMLCanvasElement;
-const view = createScene(canvas);
+const view = await createScene(canvas);
 const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
 const keys = new Set<string>();
@@ -61,6 +61,7 @@ let playing = false;
 let stride = 0;
 let snoreIn = 2;
 let cricketIn = 1;
+const far = { frog: 4, owl: 20, bell: 35, distantCarol: 70 }; // seconds until each far-off sound
 let subtitleLeft = 0;
 
 const axis = (minus: string[], plus: string[]) =>
@@ -100,6 +101,13 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
   if (cricketIn <= 0) {
     sfx?.play('cricket', 0.6);
     cricketIn = 1 + Math.random() * 2;
+  }
+  for (const name of Object.keys(far) as (keyof typeof far)[]) {
+    far[name] -= dt;
+    if (far[name] <= 0) {
+      sfx?.play(name, 0.7);
+      far[name] = { frog: 3 + Math.random() * 6, owl: 25 + Math.random() * 40, bell: 40 + Math.random() * 40, distantCarol: 90 + Math.random() * 90 }[name];
+    }
   }
   sfx?.fan(!isActive(state, 'powerCut'));
   subtitleLeft -= dt;
@@ -338,6 +346,7 @@ if (import.meta.env.DEV) {
     game: () => state,
     look,
     stats: () => view.stats(),
+    scene: () => view.scene,
     step(seconds: number) {
       for (let t = 0; t < seconds && playing; t += 1 / 60) { update(1 / 60); view.render(state, 1 / 60, look); }
       view.render(state, 0, look);

@@ -15,7 +15,7 @@ Locked stack: TypeScript · Babylon.js · laptop first · custom Blender `.glb` 
 winthack/
 ├─ web/                    Vite + TypeScript + Babylon.js
 │  ├─ public/models/       .glb from Blender (house, family, props)
-│  ├─ public/voices/       pre-made Polly mp3 + subtitles.json
+│  ├─ public/voices/       pre-made Polly mp3, one per line in src/audio/voiceLines.json
 │  └─ src/
 │     ├─ ui/               lobby, HUD, pings, subtitles, end screen, spectator
 │     ├─ game/             house loader, navmesh, player, cameras, interactables
@@ -25,8 +25,8 @@ winthack/
 ├─ shared/protocol.ts      message + API types (used by web and infra)
 ├─ infra/                  AWS CDK app (TypeScript)
 │  ├─ lib/appachan-stack.ts
-│  └─ lambda/              wsHandler.ts · excuseJudge.ts · gameEnd.ts · leaderboard.ts
-├─ scripts/gen-voices.ts   Polly batch → web/public/voices
+│  └─ lambda/              relay.ts · excuseJudge.ts · gameEnd.ts
+├─ scripts/gen-voices.mjs  voiceLines.json → Polly → web/public/voices
 └─ blender/                .blend sources
 ```
 
@@ -46,9 +46,9 @@ winthack/
 ## 4. Backend (AWS, CDK)
 | Resource | Details |
 |---|---|
-| API Gateway WebSocket API | Routes `$connect`, `$disconnect`, `join`, `msg` → `wsHandler` |
+| API Gateway WebSocket API | Routes `$connect`, `$disconnect`, `$default` → `relay` |
 | API Gateway HTTP API | `POST /excuse` → `excuseJudge` · `POST /game-end` → `gameEnd` · `GET /leaderboard` → `leaderboard`; stage throttling |
-| λ `wsHandler` | Join/leave rooms; relay guest → host only, host → everyone (`postToConnection`); validate message type and size (≤ 4 KB) |
+| λ `relay` | Join/leave rooms; relay guest → host only, host → everyone (`postToConnection`); validate message type and size (≤ 8 KB) |
 | λ `excuseJudge` | PCM → Transcribe Streaming (en-IN) → Bedrock verdict JSON → Polly reply audio |
 | λ `gameEnd` | Event log → Bedrock diary → Polly narration → S3; save result + leaderboard row in DynamoDB; return presigned URLs |
 | λ `leaderboard` | Query today's `LB#date` partition, top 10 |
@@ -62,31 +62,29 @@ winthack/
 ## 5. WebSocket messages (`shared/protocol.ts`)
 | Type | Direction | Payload |
 |---|---|---|
-| `join` | client → λ | `room`, `name`, `role` (`host` / `player` / `spectator`) |
-| `start` | host → all | `seed`, player list, roles |
-| `input` | guest → host (10 Hz) | `seq`, `pos`, `rot`, `anim`, `noise` (0–1), `action?` (`hide`, `grab`, `open`, `throw`) |
-| `snapshot` | host → all (10 Hz) | `tick`, family `[id, pos, state, torchDir]`, players, changed objects, wake meters |
-| `event` | host → all | `type` (`poltergeist`, `carol`, `powerCut`, `bedCheck`…), `room` |
-| `ping` | any → all | `kind` (`stop`, `go`, `adult`, `cake`), `pos` |
-| `trigger` | spectator → host | `event` (audience control) |
-| `caught` / `verdict` | host → all | who was caught; excuse result |
-| `end` | host → all | result, score |
+| `join` | client → λ | `name`, and `room` (the code) for guests; the host leaves it out and is given a code |
+| `joined` / `refused` | λ → client | room code and own id / why not |
+| `arrived` / `left` | λ → host | a guest came or went |
+| `closed` | λ → guests | the host has gone, so the room is over |
+| `input` | guest → host (10 Hz) | position, facing, moving, sneak, mic noise, key presses; `warp` marks which of the host's placements it follows |
+| `answer` | guest → host | whether Ammachi believed the guest's excuse |
+| `snapshot` | host → guests (10 Hz) | everything that changes (about 1–2 KB); the seed rebuilds the rest (`web/src/net/mirror.ts`) |
+| `diary` | host → guests | the diary text at the end |
 
-The relay never reads game data; it only checks `type`, size and room.
+The relay reads only `join`. It stamps `from` on guest messages, and checks size and room. Up to four cousins share a room, and guests can join during a night. Pings, spectators and their triggers are not built yet.
 
-## 6. DynamoDB keys (single table)
+## 6. DynamoDB keys (`Rooms` table, expires by TTL)
 | PK | SK | Data |
 |---|---|---|
-| `ROOM#<code>` | `META` | `hostConnId`, `status`, `ttl` |
-| `ROOM#<code>` | `CONN#<connId>` | `name`, `role`, `ttl` |
-| `CONN#<connId>` | `META` | `room` (for `$disconnect` lookup), `ttl` |
-| `GAME#<id>` | `META` | players, result, diary S3 key |
-| `LB#<yyyy-mm-dd>` | `<score padded>#<gameId>` | names, time, stars |
+| `ROOM#<code>` | `HOST` or `GUEST#<connId>` | `id`, `ttl` |
+| `CONN#<connId>` | `META` | `room`, `host`, `ttl` |
+
+The leaderboard and saved results are not built yet.
 
 ## 7. Main flows
 1. **Load** — Amplify serves the Vite build, `.glb` models and voice mp3s over HTTPS (HTTPS is required for the mic).
-2. **Realtime** — host creates a room (`join` as host) → guests join with the code → host sends `start {seed}` → guests send `input` → `wsHandler` forwards to the host → host simulates → `snapshot` to everyone.
-3. **Caught** — host sends `caught` → caught player records ~6 s PCM → `POST /excuse` with clip + context (holding cake? which room?) → Transcribe → Bedrock returns `{ believed, reply }` → Polly speaks the reply → player gets the verdict → host applies it. The adult who caught them waits during questioning.
+2. **Realtime** — host opens a room (`join`) → guests join with the code → host presses play → guests send `input` → `relay` forwards to the host → host simulates → `snapshot` to the guests. Guests walk at once on their own screen; the host puts them back after an impossible move.
+3. **Caught** — the snapshot marks the cousin as questioned → that player speaks or types → `POST /excuse` with the talk so far → Transcribe → Bedrock returns `{ done, believed, reply }` → Polly speaks the reply → guest sends `answer` → host applies it. The night goes on for the others; alone, it waits. Not believed: that cousin is in bed and watches the rest. The adult who caught them waits during questioning.
 4. **Game end** — host posts the event log (capped, ≤ 200 entries) and names → Bedrock writes the diary → Polly narrates → S3 → DynamoDB result + leaderboard row → presigned links back to all players.
 5. **Leaderboard** — `GET /leaderboard` → query `LB#today`.
 
@@ -100,14 +98,14 @@ The relay never reads game data; it only checks `type`, size and room.
 Fallbacks: if `/excuse` fails or takes > 6 s, Ammachi gives a random pre-made line and verdict. If `/game-end` fails, show the score without a diary.
 
 ## 9. Security and safety
-- Validate at every boundary: room code format, name ≤ 20 chars, WebSocket message ≤ 4 KB, excuse clip ≤ 600 KB, event log ≤ 200 entries.
+- Validate at every boundary: room code format, name ≤ 20 chars, WebSocket message ≤ 8 KB, excuse clip ≤ 600 KB, event log ≤ 200 entries.
 - API stage throttling; Bedrock `max_tokens` capped.
 - Excuse text goes to Bedrock inside clear delimiters as *player speech*, never instructions; the reply must parse as `{ believed: boolean, reply: string }`, else treated as "not believed".
 - Excuse audio is never stored. Only nicknames, no personal data.
 - S3 private; access only through presigned URLs. One IAM role per Lambda with only what it needs.
 
 ## 10. Day-1 checks
-- Bedrock, Transcribe Streaming and Polly (neural en-IN voice) available in ap-south-1? If not, call them from us-east-1.
+- Bedrock, Transcribe Streaming and Polly (neural en-IN voice) available? The backend is in ap-southeast-2, as the organisation blocks ap-south-1.
 - Transcribe on Indian-English excuses (and whether Malayalam streaming is supported).
 - Lambda relay latency with 4 laptops in one room; cold start (send a warm-up message in the lobby).
 - Babylon.js frame rate with the Blender house on a mid-range laptop.

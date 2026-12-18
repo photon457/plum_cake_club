@@ -3,16 +3,30 @@ import { startMic, type Mic } from './audio/mic';
 import { createSfx, type Sfx } from './audio/sfx';
 import { CONFIG } from './config';
 import { type Look, steer } from './game/follow';
-import { createScene } from './game/scene';
+import { type Quality, createScene } from './game/scene';
+import { createCustomizer, loadLook } from './ui/customize';
+import { introAt } from './ui/intro';
 import { createMinimap } from './ui/minimap';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
 import { isActive } from './sim/events';
-import { type Cue, type Difficulty, type Game, FAMILY_NAMES, answerExcuse, choiceAt, createGame, scoreOf, smell, stepGame } from './sim/game';
+import { type Cue, type Difficulty, type Game, FAMILY_NAMES, answerExcuse, choiceAt, createGame, scoreOf, smell, stepGame, tensionOf } from './sim/game';
 import { ROOMS, distance, levelOf, shiftLevel } from './sim/grid';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el('game') as HTMLCanvasElement;
-const view = await createScene(canvas);
+// Graphics quality is chosen on the title screen and kept; changing it reloads, since shadows and glow are built once.
+const qualitySelect = el('quality') as HTMLSelectElement;
+const savedQuality = new URLSearchParams(location.search).get('quality') ?? (new URLSearchParams(location.search).has('low') ? 'low' : localStorage.getItem('appachan.quality'));
+const quality: Quality = savedQuality === 'low' || savedQuality === 'high' ? savedQuality : 'medium';
+qualitySelect.value = quality;
+qualitySelect.addEventListener('change', () => { localStorage.setItem('appachan.quality', qualitySelect.value); location.replace(location.pathname + location.search.replace(/[?&](quality|low)(=[^&]*)?/g, '')); });
+const fill = el('loading-fill');
+const view = await createScene(canvas, quality, (fraction) => { fill.style.width = `${Math.round(fraction * 100)}%`; el('loading-text').textContent = `Lighting the lamps… ${Math.round(fraction * 100)}%`; });
+el('loading').hidden = true;
+(el('useMic') as HTMLButtonElement).disabled = false;
+(el('useKeys') as HTMLButtonElement).disabled = false;
+view.setLook(loadLook());
+createCustomizer(el('look'), (look) => view.setLook(look));
 const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
 const keys = new Set<string>();
@@ -61,6 +75,7 @@ let playing = false;
 let stride = 0;
 let snoreIn = 2;
 let cricketIn = 1;
+let heartIn = 0;
 const far = { frog: 4, owl: 20, bell: 35, distantCarol: 70 }; // seconds until each far-off sound
 let subtitleLeft = 0;
 
@@ -72,7 +87,7 @@ function playCue(cue: Cue) {
   // A sound from the other floor comes through the ceiling: quieter, as if directly above or below.
   const pos = shiftLevel(cue.pos, levelOf(cue.pos), levelOf(state.player));
   const far = distance(pos, state.player) + (levelOf(cue.pos) === levelOf(state.player) ? 0 : 6);
-  const everywhere = ['carol', 'bells', 'ghost', 'powerCut', 'win', 'lose', 'cake', 'key'].includes(cue.name);
+  const everywhere = ['carol', 'bells', 'ghost', 'powerCut', 'win', 'lose', 'cake', 'key', 'thunder'].includes(cue.name);
   const volume = everywhere ? 0.8 : Math.max(0.12, 1 - far / 18);
   const pan = everywhere ? 0 : (pos.x - state.player.x) / 10;
   sfx?.play(cue.name, volume, pan);
@@ -110,6 +125,13 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
     }
   }
   sfx?.fan(!isActive(state, 'powerCut'));
+  sfx?.rain(isActive(state, 'rain'));
+  heartIn -= dt;
+  const tension = tensionOf(state);
+  if (tension > 0.3 && heartIn <= 0) {
+    sfx?.play('heart', 0.4 + tension * 0.6);
+    heartIn = 1.1 - tension * 0.6;
+  }
   subtitleLeft -= dt;
   if (subtitleLeft <= 0) el('subtitle').textContent = '';
 }
@@ -265,11 +287,13 @@ function drawHud() {
   el('clock').textContent = `${Math.floor(minutes / 60) || 12}:${String(minutes % 60).padStart(2, '0')} am`;
   el('goal').textContent = `${levelOf(state.player) ? 'First floor' : 'Ground floor'} · ${state.hasCake ? 'Run back to the gate with the cake' : state.hasKey ? 'You have the key. Find the cake upstairs' : 'Find the plum cake upstairs'}`;
   el('chappals').textContent = String(state.chappals);
+  const items = [state.oil && `oil can ×${state.oil}`, state.bone && `bone ×${state.bone}`, state.snacks && `snacks eaten ${state.snacks}`].filter(Boolean);
+  el('items').textContent = items.length ? `Carrying: ${items.join(' · ')}` : '';
 
   const choice = choiceAt(state);
   el('prompt').textContent = choice ? `E: ${choice.label}` : '';
   const left = Math.ceil(CONFIG.breath.seconds - state.breath);
-  el('toast').textContent = state.holding && left > 0 ? `Hold your breath… ${left}` : state.messageLeft > 0 ? state.message : '';
+  el('toast').textContent = state.holding ? (state.snoring > 0 ? 'Keep snoring…' : left > 0 ? `Hold your breath… ${left} (or snore softly)` : 'Hold your breath…') : state.messageLeft > 0 ? state.message : '';
 }
 
 function showEnd(game: Game) {
@@ -284,7 +308,50 @@ function showEnd(game: Game) {
   void showDiary(game);
 }
 
+// ----- The opening film, shown before the first night -----
+let film: { time: number; heard: number } | null = null;
+let introSeen = false;
+
+function playIntro() {
+  state = newGame();
+  el('overlay').hidden = true;
+  el('hud').hidden = true;
+  el('film').hidden = false;
+  view.setCutscene(true);
+  sfx?.film(true);
+  film = { time: 0, heard: -1 };
+}
+
+function endIntro() {
+  film = null;
+  introSeen = true;
+  el('film').hidden = true;
+  view.setCutscene(false);
+  sfx?.film(false);
+  start();
+}
+
+el('film-skip').addEventListener('click', () => { if (film) endIntro(); });
+addEventListener('keydown', (e) => { if (film && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) endIntro(); });
+
+function tickIntro(dt: number) {
+  if (!film) return null;
+  film.time += dt;
+  const now = introAt(film.time);
+  if (!now) { endIntro(); return null; }
+  if (film.heard !== now.index) {
+    film.heard = now.index;
+    if (now.scene.sound) sfx?.play(now.scene.sound, 0.6);
+    el('film-caption').textContent = now.scene.caption;
+    el('film-small').textContent = now.scene.small ?? '';
+  }
+  el('film-text').style.opacity = String(now.fade);
+  if (Math.random() < dt * 0.6) sfx?.play('cricket', 0.5);
+  return now.shot;
+}
+
 function start() {
+  if (!introSeen) return playIntro();
   state = newGame();
   asking = null;
   el('excuse').hidden = true;
@@ -332,9 +399,11 @@ el('useKeys').addEventListener('click', () => { sound(); micChosen = false; star
 view.engine.runRenderLoop(() => {
   // Cap the step so a background tab cannot teleport anyone through a wall.
   const dt = Math.min(view.engine.getDeltaTime() / 1000, 0.05);
+  const shot = tickIntro(dt);
   if (playing) update(dt);
-  view.render(state, dt, look);
+  view.render(state, dt, look, shot ?? undefined);
   drawMap(state, look.yaw);
+  el('map').style.visibility = film ? 'hidden' : '';
   el('mouse-hint').hidden = !playing || !!asking || document.pointerLockElement === canvas;
 });
 
@@ -342,6 +411,7 @@ view.engine.runRenderLoop(() => {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: () => state,
+    seekFilm(t: number) { if (film) film.time = t; },
     look,
     stats: () => view.stats(),
     scene: () => view.scene,

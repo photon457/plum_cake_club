@@ -16,7 +16,8 @@
     <div class="meter" id="row-aunty"><span>Aunty <em id="state-aunty"></em></span><i><b class="wake" id="wake-aunty"></b></i></div>
     <div class="meter" id="row-kuttan"><span>Kuttan <em id="state-kuttan"></em></span><i><b class="wake" id="wake-kuttan"></b></i></div>
     <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
-    <p>Mouse look · WASD move · Shift sneak · E use / hide · F throw chappal (<span id="chappals"></span>)<br />V / wheel zoom · Q R turn · M mute · N noise · Esc frees mouse</p>
+    <p id="items"></p>
+    <p>Mouse look · WASD move · Shift sneak · E use / hide · F throw chappal (<span id="chappals"></span>)<br />V / wheel zoom · Q R turn · M mute · N noise · Esc frees mouse<br />Hiding with someone close: stay silent, or snore softly (a steady hum) to send them back to bed.</p>
   </div>
   <canvas id="map"></canvas>
   <div id="mouse-hint" hidden>Click to look around with the mouse</div>
@@ -33,6 +34,8 @@
       <p id="diary-text"></p>
       <button id="read-diary">Read it aloud</button>
     </div>
+    <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
+    <details id="look-panel"><summary>Customise your cousin</summary><div id="look"></div></details>
     <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
     <label>Night
       <select id="difficulty">
@@ -40,8 +43,21 @@
         <option value="normal" selected>Normal: the whole family</option>
       </select>
     </label>
-    <button id="useMic">Play with microphone</button>
-    <button id="useKeys">Play without microphone</button>
+    <label>Graphics
+      <select id="quality">
+        <option value="low">Low: older laptops</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High: sharper candle shadows</option>
+      </select>
+    </label>
+    <button id="useMic" disabled>Play with microphone</button>
+    <button id="useKeys" disabled>Play without microphone</button>
+  </div>
+  <div id="film" hidden>
+    <div class="bar"></div>
+    <div id="film-text"><p id="film-caption"></p><p id="film-small"></p></div>
+    <div class="bar bottom"></div>
+    <button id="film-skip">Skip ▸</button>
   </div>
   <div id="excuse" hidden>
     <h2>Ammachi: “Enthaa ivide?”</h2>

@@ -17,11 +17,11 @@ export const CONFIG = {
   },
   appachan: { hearing: 0.7 },
   ammachi: { hearing: 1 },
-  kuttan: { hearing: 1.4, barkSeconds: 3 },
+  kuttan: { hearing: 1.4, barkSeconds: 3, chewSeconds: 45 },
   uncle: { hearing: 0.75, bumpReach: 0.9 },
   aunty: { hearing: 0.7 },
   events: { first: 45, minGap: 30, maxGap: 55, catGap: 35 },
-  cover: { fan: 0.9, powerCut: 1.15, loud: 0.5 }, // multiplier on how well you are heard
+  cover: { fan: 0.9, powerCut: 1.15, loud: 0.5, rain: 0.55 }, // multiplier on how well you are heard
   chappal: { distance: 5, loudness: 0.85 },
   kunjumon: { notice: 3.5, patience: 6, speed: 1.6, yell: 0.95 },
   objects: { count: 6, creakyDoors: 3, reach: 0.55 },
@@ -29,8 +29,8 @@ export const CONFIG = {
   round: { seconds: 600 }, // midnight to the 5 am rooster
   interact: { reach: 1.3, tins: 5 },
   cake: { carryNoiseBoost: 1.8, smellRange: 6 },
-  breath: { range: 2.2, seconds: 5, maxNoise: 0.08 },
-  clank: { openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },
+  breath: { range: 2.2, seconds: 5, maxNoise: 0.08, snoreMin: 0.14, snoreMax: 0.3, snoreSeconds: 1.6 },
+  clank: { snack: 0.4, openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },
   mic: {
     calibrationSeconds: 3,
     marginDb: 10,       // this far above room silence counts as nothing (lets whispers through)

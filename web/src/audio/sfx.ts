@@ -49,6 +49,160 @@ export function createSfx() {
     source.stop(at + length + 0.05);
   }
 
+  // ----- Choir and film music -----
+  // "Silent Night" (public domain, 1818) in G, in eighth-note units of a 6/8 bar. [melody Hz, third below Hz, units]
+  const SONG: [number, number, number][] = [
+    [392, 330, 3], [440, 370, 1], [392, 330, 2], [330, 262, 6],
+    [392, 330, 3], [440, 370, 1], [392, 330, 2], [330, 262, 6],
+    [587, 494, 4], [587, 494, 2], [494, 392, 6],
+    [523, 440, 4], [523, 440, 2], [392, 330, 6],
+    [440, 349, 4], [440, 349, 2], [523, 440, 3], [494, 392, 1], [440, 349, 2],
+    [392, 330, 3], [440, 370, 1], [392, 330, 2], [330, 262, 6],
+  ];
+
+  /** One sung "aah": two slightly detuned saws with vibrato, shaped like a vowel. */
+  function aah(freq: number, at: number, length: number, volume: number, pan: number, dest: AudioNode, dark = 1) {
+    const env = context.createGain();
+    env.gain.setValueAtTime(0.0001, at);
+    env.gain.linearRampToValueAtTime(volume, at + 0.09);
+    env.gain.setValueAtTime(volume * 0.85, at + Math.max(0.1, length - 0.18));
+    env.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    const lowpass = context.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 1500 * dark;
+    const vowel = context.createBiquadFilter();
+    vowel.type = 'peaking';
+    vowel.frequency.value = 850;
+    vowel.gain.value = 7;
+    vowel.Q.value = 1.2;
+    const side = context.createStereoPanner();
+    side.pan.value = pan;
+    lowpass.connect(vowel).connect(env).connect(side).connect(dest);
+    const vibrato = context.createOscillator();
+    vibrato.frequency.value = 5.2 + Math.random() * 0.8;
+    const depth = context.createGain();
+    depth.gain.value = freq * 0.007;
+    vibrato.connect(depth);
+    for (const cents of [-7, 6]) {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      osc.detune.value = cents;
+      depth.connect(osc.frequency);
+      osc.connect(lowpass);
+      osc.start(at);
+      osc.stop(at + length + 0.05);
+    }
+    vibrato.start(at);
+    vibrato.stop(at + length + 0.05);
+  }
+
+  /** Sings bars of the carol (a bar is six units). Children on the tune, a second voice a third below. */
+  function sing(start: number, unit: number, volume: number, pan: number, dest: AudioNode, fromBar = 0, bars = 24, dark = 1) {
+    let at = start;
+    let bar = 0;
+    let units = 0;
+    for (const [melody, harmony, length] of SONG) {
+      if (bar >= fromBar && bar < fromBar + bars) {
+        aah(melody * (1 + 0.0), at, length * unit * 0.96, volume, pan - 0.15, dest, dark);
+        aah(melody * 2, at, length * unit * 0.96, volume * 0.28, pan + 0.1, dest, dark);
+        aah(harmony, at + 0.02, length * unit * 0.96, volume * 0.55, pan + 0.2, dest, dark);
+        at += length * unit;
+      }
+      units += length;
+      if (units % 6 === 0) bar++;
+    }
+  }
+
+  function pluck(freq: number, at: number, volume: number, dest: AudioNode) {
+    const env = context.createGain();
+    env.gain.setValueAtTime(volume, at);
+    env.gain.exponentialRampToValueAtTime(0.0001, at + 2.2);
+    const lowpass = context.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.setValueAtTime(1800, at);
+    lowpass.frequency.exponentialRampToValueAtTime(380, at + 1.5);
+    lowpass.connect(env).connect(dest);
+    for (const [ratio, level] of [[1, 1], [2, 0.5], [3.01, 0.25]]) {
+      const osc = context.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq * ratio;
+      const g = context.createGain();
+      g.gain.value = level;
+      osc.connect(g).connect(lowpass);
+      osc.start(at);
+      osc.stop(at + 2.3);
+    }
+  }
+
+  function glockenspiel(freq: number, at: number, volume: number, pan: number, dest: AudioNode) {
+    const side = context.createStereoPanner();
+    side.pan.value = pan;
+    side.connect(dest);
+    for (const [ratio, level, length] of [[1, 1, 1.8], [2.76, 0.3, 0.7], [5.4, 0.12, 0.3]]) {
+      const env = context.createGain();
+      env.gain.setValueAtTime(volume * level, at);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      const osc = context.createOscillator();
+      osc.frequency.value = freq * ratio;
+      osc.connect(env).connect(side);
+      osc.start(at);
+      osc.stop(at + length + 0.05);
+    }
+  }
+
+  let filmBus: GainNode | null = null;
+  /** The opening film's music: a tanpura-like drone, small bells in the pentatonic, and children's voices joining for the carol. */
+  function filmMusic(on: boolean) {
+    if (filmBus) {
+      const old = filmBus;
+      old.gain.cancelScheduledValues(context.currentTime);
+      old.gain.setValueAtTime(old.gain.value, context.currentTime);
+      old.gain.linearRampToValueAtTime(0, context.currentTime + 1.2);
+      setTimeout(() => old.disconnect(), 1500);
+      filmBus = null;
+    }
+    if (!on) return;
+    const bus = context.createGain();
+    bus.gain.value = 1;
+    bus.connect(master);
+    filmBus = bus;
+    const t0 = context.currentTime + 0.15;
+    // Drone on G and D, swelling in.
+    for (const freq of [98, 147]) {
+      const osc = context.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const g = context.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.055, t0 + 5);
+      osc.connect(g).connect(bus);
+      osc.start(t0);
+      osc.stop(t0 + 46);
+    }
+    // Tanpura: Pa Sa Sa low-Sa, over and over.
+    const strings = [147, 196, 196, 98];
+    for (let k = 0; k < 62; k++) pluck(strings[k % 4], t0 + 0.4 + k * 0.72, 0.06, bus);
+    // Bells, sparse and never quite regular.
+    const pentatonic = [784, 880, 988, 1175, 1319, 1568];
+    for (let k = 0; k < 24; k++) glockenspiel(pentatonic[(k * 5 + (k >> 2)) % pentatonic.length], t0 + 1 + k * 1.75 + (k % 3) * 0.2, 0.035, ((k * 37) % 100) / 100 * 1.2 - 0.6, bus);
+    // The children arrive for the carol scene and sing to the end.
+    sing(t0 + 14, 0.335, 0.06, 0, bus);
+    // A soft low drum on each bar once they sing.
+    for (let bar = 0; bar < 12; bar++) {
+      const at = t0 + 14 + bar * 2.01;
+      const o = context.createOscillator();
+      const g = context.createGain();
+      o.frequency.setValueAtTime(110, at);
+      o.frequency.exponentialRampToValueAtTime(48, at + 0.2);
+      g.gain.setValueAtTime(0.09, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+      o.connect(g).connect(bus);
+      o.start(at);
+      o.stop(at + 0.35);
+    }
+  }
+
   type Sound = (volume: number, pan: number) => void;
   const metal = (base: number): Sound => (v, pan) => {
     for (let hit = 0; hit < 4; hit++) {
@@ -88,17 +242,8 @@ export function createSfx() {
     phone: (v, pan) => {
       for (let i = 0; i < 10; i++) tone(i % 2 ? 950 : 750, 0.09, v * 0.3, { delay: i * 0.1 + (i > 4 ? 0.5 : 0), type: 'square', pan });
     },
-    // "Silent Night" (public domain) sung by two voices over a drum.
-    carol: (v) => {
-      const notes: [number, number][] = [[392, 0.9], [440, 0.3], [392, 0.6], [330, 1.8], [392, 0.9], [440, 0.3], [392, 0.6], [330, 1.8], [587, 1.2], [587, 0.6], [494, 1.8], [523, 1.2], [523, 0.6], [392, 1.8]];
-      let at = 0;
-      for (const [f, length] of notes) {
-        tone(f, length, v * 0.3, { delay: at, type: 'triangle' });
-        tone(f / 2, length, v * 0.2, { delay: at });
-        at += length;
-      }
-      for (let beat = 0; beat < at; beat += 0.9) tone(90, 0.25, v * 0.6, { delay: beat, to: 45 });
-    },
+    // Carol singers at the gate: the whole song, sung by a crowd of children.
+    carol: (v) => sing(context.currentTime + 0.05, 0.28, v * 0.07, 0, master),
     alarm: (v) => [880, 660, 880, 660].forEach((f, i) => tone(f, 0.25, v * 0.5, { delay: i * 0.22, type: 'square' })),
     win: (v) => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, v * 0.6, { delay: i * 0.14, type: 'triangle' })),
     lose: (v) => [330, 311, 294, 196].forEach((f, i) => tone(f, 0.5, v * 0.5, { delay: i * 0.3, type: 'sawtooth' })),
@@ -108,16 +253,14 @@ export function createSfx() {
     bell: (v) => { tone(660, 1.8, v * 0.07, { pan: -0.4, to: 650 }); tone(1320, 1.1, v * 0.025, { pan: -0.4 }); },
     frog: (v) => { for (let i = 0; i < 3; i++) tone(210, 0.09, v * 0.05, { delay: i * 0.14, to: 320, type: 'square', pan: 0.5 }); },
     owl: (v) => { tone(430, 0.35, v * 0.06, { to: 380, pan: -0.7 }); tone(400, 0.5, v * 0.06, { delay: 0.5, to: 340, pan: -0.7 }); },
-    distantCarol: (v) => {
-      let at = 0;
-      for (const [f, length] of [[392, 0.55], [440, 0.2], [392, 0.35], [330, 1.0], [392, 0.55], [440, 0.2], [392, 0.35], [330, 1.0], [587, 0.8], [587, 0.3], [494, 1.0]]) {
-        tone(f, length, v * 0.045, { delay: at, type: 'triangle', pan: 0.7 });
-        at += length;
-      }
-    },
+    // Far away: the first four bars from the church, muffled.
+    distantCarol: (v) => sing(context.currentTime + 0.05, 0.4, v * 0.03, 0.7, master, 0, 4, 0.45),
+    thunder: (v) => { hiss(2.2, v * 0.5, 120, { filter: 'lowpass', q: 4 }); hiss(1.2, v * 0.3, 300, { delay: 0.3, filter: 'lowpass' }); },
+    heart: (v) => { tone(62, 0.13, v * 0.6, { to: 42 }); tone(56, 0.15, v * 0.45, { delay: 0.2, to: 38 }); },
+    crunch: (v) => { hiss(0.07, v * 0.5, 2600, { q: 2 }); hiss(0.07, v * 0.4, 3400, { delay: 0.11, q: 2 }); },
     rooster: (v) => [600, 800, 700, 500].forEach((f, i) => tone(f, 0.4, v * 0.5, { delay: i * 0.32, to: f * 1.3, type: 'sawtooth' })),
   };
-  const QUIET = new Set(['step', 'snore', 'cricket', 'bell', 'frog', 'owl', 'distantCarol', 'giggle', 'key']);
+  const QUIET = new Set(['step', 'snore', 'cricket', 'heart', 'thunder', 'crunch', 'bell', 'frog', 'owl', 'distantCarol', 'giggle', 'key']);
 
   // The hum of the ceiling fans; it stops in a power cut.
   const fan = context.createOscillator();
@@ -126,6 +269,18 @@ export function createSfx() {
   fanGain.gain.value = 0.05;
   fan.connect(fanGain).connect(master);
   fan.start();
+
+  // Rain on the tiles: a soft, low hiss that fades in and out.
+  const rainGain = context.createGain();
+  rainGain.gain.value = 0;
+  const rainSource = context.createBufferSource();
+  rainSource.buffer = noise;
+  rainSource.loop = true;
+  const rainFilter = context.createBiquadFilter();
+  rainFilter.type = 'lowpass';
+  rainFilter.frequency.value = 2200;
+  rainSource.connect(rainFilter).connect(rainGain).connect(master);
+  rainSource.start();
 
   return {
     play(name: string, volume = 1, pan = 0) {
@@ -145,6 +300,8 @@ export function createSfx() {
       speechSynthesis.speak(line);
       loudUntil = performance.now() + 1500;
     },
+    film: filmMusic,
+    rain(on: boolean) { rainGain.gain.setTargetAtTime(on ? 0.14 : 0, context.currentTime, 0.9); },
     fan(on: boolean) { fanGain.gain.value = on ? 0.05 : 0; },
     speaking: () => performance.now() < loudUntil,
     resume: () => context.resume(),

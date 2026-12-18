@@ -99,14 +99,19 @@ function templates(container: AssetContainer): Map<string, Node> {
   return map;
 }
 
-export async function loadModels(scene: Scene): Promise<Models> {
+/** Loads everything; `onProgress` gets 0..1 as the files arrive. */
+export async function loadModels(scene: Scene, onProgress: (fraction: number) => void = () => {}): Promise<Models> {
   const cache = new Map<string, StandardMaterial>();
-  const [house, land, props, chars] = await Promise.all([
-    LoadAssetContainerAsync('/models/house.glb', scene),
-    LoadAssetContainerAsync('/models/land.glb', scene),
-    LoadAssetContainerAsync('/models/props.glb', scene),
-    LoadAssetContainerAsync('/models/characters.glb', scene),
-  ]);
+  const files = ['house', 'land', 'props', 'characters'];
+  const got = files.map(() => 0);
+  const [house, land, props, chars] = await Promise.all(files.map((name, i) => LoadAssetContainerAsync(`/models/${name}.glb`, scene, {
+    onProgress: (e) => {
+      if (!e.lengthComputable || !e.total) return;
+      got[i] = e.loaded / e.total;
+      onProgress(got.reduce((a, b) => a + b, 0) / files.length);
+    },
+  })));
+  onProgress(1);
   for (const c of [house, land, props, chars]) prepare(scene, c, cache);
   // The loader mirrors x to turn glTF into Babylon's left-handed space. The Blender models are laid out so that
   // Blender (x, y, z) is Babylon (x, z, y), which is a mirror in z instead, so every root is switched to that.
@@ -213,16 +218,16 @@ export function spawnProp(models: Models, name: string, x: number, y: number, z:
 }
 
 /** Furniture from the layout, placed on the right floor. Returns every mesh so the candle's shadows can use them. */
-export function placeFurniture(models: Models): AbstractMesh[] {
-  const meshes: AbstractMesh[] = [];
+export function placeFurniture(models: Models): { mesh: AbstractMesh; level: 0 | 1 }[] {
+  const meshes: { mesh: AbstractMesh; level: 0 | 1 }[] = [];
   const SKIP = new Set(['xmastree', 'pulkoodu']); // these are part of the yard model
   for (const it of FURNITURE) {
     if (SKIP.has(it.kind)) continue;
     const name = `${it.kind}_${it.w}x${it.h}`;
     const holder = spawnProp(models, name, HOUSE.x + it.x + it.w / 2, it.level * FLOOR_H, -(HOUSE.y + it.y + it.h / 2));
-    if (!holder) { console.warn('missing prop', name); continue; }
+    if (!holder) { if (import.meta.env.DEV) console.warn('missing prop', name); continue; }
     holder.computeWorldMatrix(true);
-    for (const m of holder.getChildMeshes(false)) { m.isPickable = false; m.freezeWorldMatrix(); meshes.push(m); }
+    for (const m of holder.getChildMeshes(false)) { m.isPickable = false; m.freezeWorldMatrix(); meshes.push({ mesh: m, level: it.level }); }
   }
   return meshes;
 }

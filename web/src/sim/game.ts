@@ -4,14 +4,14 @@ import type { Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
 import { type Dog, createDog, updateDog } from './dog';
 import { type ActiveEvent, cover, updateEvents } from './events';
-import { type Adult, alertTo, canSee, createAdult, isAwake, updateAdult } from './family';
+import { type Adult, alertTo, canSee, createAdult, goTo, isAwake, updateAdult } from './family';
 import { BEDS, PLAYER_START, WIN_RADIUS, distance, isBlocked, levelOf, moveCircle } from './grid';
 import { type Kunjumon, createKunjumon, updateKunjumon } from './kunjumon';
 import type { Noise } from './noise';
 import { NOISY, type NoisyObject, bump, placeObjects } from './objects';
-import { HIDE_SPOTS, KEY_SPOTS, type Spot, TIN_SPOTS } from './spots';
+import { HIDE_SPOTS, KEY_SPOTS, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
 
-export { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS, type Spot };
+export { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Pickup, type Spot };
 
 const JUNK = ['a sewing kit', 'some murukku', 'a pile of old bills', 'old buttons', 'dried chillies'];
 
@@ -51,10 +51,15 @@ export interface Game {
   hasKey: boolean;
   hasCake: boolean;
   chappals: number;
+  oil: number;          // oil cans in hand
+  bone: number;
+  snacks: number;       // eaten, for bonus points
+  pickups: Pickup[];
   hiding: Spot | null;
   seenHiding: boolean;  // they watched you get in, so the spot will not save you
   breath: number;       // seconds of silence held while someone is close
   holding: boolean;
+  snoring: number;      // seconds of a convincing fake snore while hidden
   clanks: { noise: Noise; left: number }[];
   message: string;
   messageLeft: number;
@@ -119,10 +124,15 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     hasKey: false,
     hasCake: false,
     chappals: 2,
+    oil: 0,
+    bone: 0,
+    snacks: 0,
+    pickups: PICKUPS.map((p) => ({ ...p, taken: false })),
     hiding: null,
     seenHiding: false,
     breath: 0,
     holding: false,
+    snoring: 0,
     clanks: [],
     message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate.",
     messageLeft: 7,
@@ -155,6 +165,34 @@ export function choiceAt(g: Game): Choice | null {
     if (d <= CONFIG.interact.reach) options.push({ d, label, run });
   };
 
+  for (const p of g.pickups) {
+    if (p.taken) continue;
+    add(p.pos, `take ${p.name}`, () => {
+      p.taken = true;
+      if (p.kind === 'oil') { g.oil++; g.say('Oil for the creaky doors. Press E beside one.'); }
+      else if (p.kind === 'bone') { g.bone++; g.say('A chicken bone. Kuttan will love it.'); }
+      else {
+        g.snacks++;
+        clank(g, CONFIG.clank.snack, 'crunch');
+        g.say('Crunch! Delicious… and a little loud.');
+      }
+    });
+  }
+  if (g.oil > 0) {
+    for (const o of g.objects) {
+      if (o.kind === 'door' && !o.oiled) {
+        add(o.pos, 'oil the creaky door', () => { o.oiled = true; g.oil--; g.say('Silent as a shadow now.'); });
+      }
+    }
+  }
+  if (g.bone > 0 && g.dog.chewing === 0) {
+    add(g.dog.pos, 'give Kuttan the bone', () => {
+      g.bone--;
+      g.dog.chewing = CONFIG.kuttan.chewSeconds;
+      g.dog.barking = 0;
+      g.say('Kuttan is happily chewing. He will not bark for a while.');
+    });
+  }
   if (g.kunjumon.wanting > 0) {
     add(g.kunjumon.pos, 'give Kunjumon a slice', () => {
       g.kunjumon.fed = true;
@@ -248,7 +286,7 @@ export function answerExcuse(g: Game, believed: boolean) {
 }
 
 export const scoreOf = (g: Game) =>
-  g.over?.win ? 1000 + g.over.stars * 200 + Math.round(CONFIG.round.seconds - g.time) : 0;
+  g.over?.win ? 1000 + g.over.stars * 200 + g.snacks * 75 + Math.round(CONFIG.round.seconds - g.time) : 0;
 
 /** Before going back to bed, Ammachi looks at the cake. If it is gone, everyone hunts for you. */
 function checkCake(g: Game, ammachi: Adult) {
@@ -287,6 +325,7 @@ export function stepGame(g: Game, input: Input, dt: number) {
 
   if (!g.hiding) {
     for (const object of bump(g.objects, g.player)) {
+      if (object.oiled) continue;
       const { loudness, sneak, message } = NOISY[object.kind];
       const volume = input.sneak ? sneak : loudness;
       if (volume === 0) continue;
@@ -303,7 +342,9 @@ export function stepGame(g: Game, input: Input, dt: number) {
   g.noiseMade += g.loudness * dt;
   const masking = cover(g);
   const noises: Noise[] = g.clanks.map((c) => ({ pos: c.noise.pos, loudness: c.noise.loudness * masking }));
-  const own = Math.max(moveNoise, input.voice) * masking;
+  // A soft snore from a hiding place sounds like someone asleep, so it does not alert anyone.
+  const faking = g.holding && input.voice >= CONFIG.breath.snoreMin && input.voice <= CONFIG.breath.snoreMax;
+  const own = Math.max(moveNoise, faking ? 0 : input.voice) * masking;
   if (own > 0) noises.push({ pos: g.player, loudness: Math.min(1, own) });
 
   if (updateDog(g.dog, noises, dt)) {
@@ -330,14 +371,36 @@ export function stepGame(g: Game, input: Input, dt: number) {
 
   // Hold your breath: with someone close to your hiding place, any sound gives you away.
   g.holding = hidden && g.adults.some((a) => isAwake(a) && levelOf(a.pos) === levelOf(g.player) && distance(a.pos, g.player) <= CONFIG.breath.range);
-  if (!g.holding) g.breath = 0;
-  else if (g.breath < CONFIG.breath.seconds) {
-    if (input.voice > CONFIG.breath.maxNoise) return catchPlayer(g, 'They heard you breathing.');
-    g.breath += dt;
+  if (!g.holding) { g.breath = 0; g.snoring = 0; }
+  else {
+    // A steady, soft snore passes for someone asleep in the cupboard: the adults give up and go back to bed.
+    const snore = input.voice >= CONFIG.breath.snoreMin && input.voice <= CONFIG.breath.snoreMax;
+    g.snoring = snore ? g.snoring + dt : 0;
+    if (g.snoring >= CONFIG.breath.snoreSeconds) {
+      for (const a of g.adults) {
+        if (isAwake(a) && levelOf(a.pos) === levelOf(g.player) && distance(a.pos, g.player) <= CONFIG.breath.range * 2) {
+          a.state = 'return';
+          goTo(a, a.bed);
+        }
+      }
+      g.snoring = 0;
+      g.say('Zzz… they think it is Appachan snoring. They go back to bed.');
+    } else if (!snore && input.voice > CONFIG.breath.maxNoise || input.voice > CONFIG.breath.snoreMax) {
+      return catchPlayer(g, 'They heard you breathing.');
+    } else if (!snore && g.breath < CONFIG.breath.seconds) g.breath += dt;
   }
 
   if (g.hasCake && atGate(g.player)) end(g, true, 'You got the cake out of the compound. Happy Christmas!');
   else if (g.time >= CONFIG.round.seconds) end(g, false, 'The rooster crowed. It is morning.');
+}
+
+/** 0..1: how close an awake adult is, for the heartbeat and the camera shake. */
+export function tensionOf(g: Game): number {
+  let nearest = Infinity;
+  for (const a of g.adults) {
+    if (isAwake(a) && levelOf(a.pos) === levelOf(g.player)) nearest = Math.min(nearest, distance(a.pos, g.player));
+  }
+  return Math.max(0, Math.min(1, 1 - nearest / 6));
 }
 
 /** 0..1: how strongly you can smell the cake. */

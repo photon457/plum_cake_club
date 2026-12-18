@@ -36,7 +36,7 @@ export function canSee(a: Adult, p: Vec2): boolean {
   return Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= CONFIG.adult.sightHalfAngle;
 }
 
-function goTo(a: Adult, target: Vec2) {
+export function goTo(a: Adult, target: Vec2) {
   a.target = { ...target };
   a.path = findPath(a.pos, target, CONFIG.adult.radius);
 }

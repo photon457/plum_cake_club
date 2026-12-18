@@ -8,7 +8,7 @@ export type FamilyId = 'appachan' | 'ammachi' | 'uncle' | 'aunty' | 'kuttan';
 export type FamilyState = 'sleep' | 'stir' | 'search' | 'chase' | 'return';
 export type Action = 'hide' | 'grab' | 'open' | 'throw';
 export type PingKind = 'stop' | 'go' | 'adult' | 'cake';
-export type GameEventType = 'poltergeist' | 'carol' | 'powerCut' | 'bedCheck' | 'cakeMoved' | 'gulfCall' | 'bells' | 'cat';
+export type GameEventType = 'poltergeist' | 'carol' | 'powerCut' | 'bedCheck' | 'cakeMoved' | 'gulfCall' | 'bells' | 'cat' | 'rain';
 
 export interface PlayerSnapshot { id: string; pos: Vec2; rot: number; anim: string }
 export interface FamilySnapshot { id: FamilyId; pos: Vec2; state: FamilyState; torchDir: number; wake: number }

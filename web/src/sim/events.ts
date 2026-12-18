@@ -9,7 +9,7 @@ import { TIN_SPOTS } from './spots';
 
 export interface ActiveEvent { type: GameEventType; left: number }
 
-const DURATION: Partial<Record<GameEventType, number>> = { poltergeist: 9, carol: 20, powerCut: 22, bells: 12 };
+const DURATION: Partial<Record<GameEventType, number>> = { poltergeist: 9, carol: 20, powerCut: 22, bells: 12, rain: 30 };
 const HALL: Vec2 = at(0, 9.5, 10.5);
 
 export const isActive = (g: Game, type: GameEventType) => g.events.some((e) => e.type === type);
@@ -17,6 +17,7 @@ export const isActive = (g: Game, type: GameEventType) => g.events.some((e) => e
 /** How well the player is heard right now: below 1 when something else is making noise. */
 export function cover(g: Game): number {
   if (isActive(g, 'carol') || isActive(g, 'bells') || isActive(g, 'poltergeist')) return CONFIG.cover.loud;
+  if (isActive(g, 'rain')) return CONFIG.cover.rain;
   return isActive(g, 'powerCut') ? CONFIG.cover.powerCut : CONFIG.cover.fan;
 }
 
@@ -42,6 +43,10 @@ function start(g: Game, type: GameEventType) {
       g.cues.push({ name: 'powerCut', pos: FRONT_DOOR });
       g.say('Current poyi! The fans stopped — every sound carries.');
       break;
+    case 'rain':
+      g.cues.push({ name: 'thunder', pos: FRONT_DOOR });
+      g.say('Rain on the tiled roof! It hides your footsteps. Move now.');
+      break;
     case 'bells':
       g.cues.push({ name: 'bells', pos: FRONT_DOOR });
       g.say('Midnight church bells. Run while they ring!');
@@ -66,7 +71,7 @@ function start(g: Game, type: GameEventType) {
   }
 }
 
-const POOL: GameEventType[] = ['poltergeist', 'carol', 'powerCut', 'bells', 'gulfCall', 'cakeMoved'];
+const POOL: GameEventType[] = ['poltergeist', 'carol', 'powerCut', 'bells', 'gulfCall', 'cakeMoved', 'rain'];
 
 export function updateEvents(g: Game, dt: number) {
   g.events = g.events.filter((e) => (e.left -= dt) > 0);

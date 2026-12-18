@@ -76,6 +76,11 @@ export function buildPerson(models: Models, who: Who, look: Appearance = PRESETS
     root,
     flame,
     meshes: root.getChildMeshes() as Mesh[],
+    /** Removes this person and their tinted materials, so the look can be rebuilt. */
+    dispose() {
+      root.dispose(false, false);
+      Object.values(tints).forEach((m) => m.dispose());
+    },
     /** Stands at (x, z) facing `yaw`; legs and arms swing with the distance walked. */
     stand(x: number, z: number, yaw: number, dt: number, crouch = false, lift = 0) {
       const moved = Math.hypot(x - last.x, z - last.z);

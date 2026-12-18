@@ -22,7 +22,8 @@ export const at = (level: 0 | 1, lx: number, ly: number): Vec2 => ({ x: HOUSE.x 
 
 export type FurnitureKind =
   | 'cot' | 'sofa' | 'table' | 'cupboard' | 'almirah' | 'rice' | 'stove' | 'fridge' | 'counter'
-  | 'bench' | 'trunk' | 'tree' | 'pooja' | 'swing' | 'crib' | 'clock' | 'armchair';
+  | 'bench' | 'trunk' | 'tree' | 'pooja' | 'swing' | 'crib' | 'clock' | 'armchair'
+  | 'thinna' | 'easychair' | 'uruli' | 'xmastree' | 'pulkoodu';
 
 export interface Furniture { kind: FurnitureKind; x: number; y: number; w: number; h: number; level: 0 | 1 }
 const f = (level: 0 | 1, kind: FurnitureKind, x: number, y: number, w = 1, h = 1): Furniture => ({ kind, x, y, w, h, level });
@@ -49,6 +50,10 @@ export const FURNITURE: Furniture[] = [
   f(1, 'cot', 1, 15, 2, 1), f(1, 'cupboard', 6, 15, 1, 2),
   f(1, 'swing', 15, 16, 3, 1), f(1, 'armchair', 17, 15),
   f(1, 'pooja', 22, 15), f(1, 'cupboard', 24, 16, 3, 1),
+  // Verandah: the raised seats (thinna) at each end, easy chairs, a pot of flowers
+  f(0, 'thinna', 2, 18, 2, 2), f(0, 'thinna', 24, 18, 2, 2), f(0, 'easychair', 7, 18), f(0, 'easychair', 18, 18), f(0, 'uruli', 11, 18),
+  // Yard: the Christmas tree and the pulkoodu (nativity crib), set out beside the path to the door
+  f(0, 'xmastree', 21, 24, 3, 3), f(0, 'pulkoodu', 0, 24, 3, 2),
 ];
 
 export interface Door { x: number; y: number; level: 0 | 1; wall: 'h' | 'v' } // world cell; wall runs along x ('h') or y ('v')
@@ -141,7 +146,7 @@ function build(): string[] {
     for (let y = item.y; y < item.y + item.h; y++) {
       for (let x = item.x; x < item.x + item.w; x++) {
         const cell = grid[HOUSE.y + y][HOUSE.x + x];
-        if (cell !== '.') throw new Error(`${item.kind} at ${x},${y} on floor ${item.level} overlaps '${cell}'`);
+        if (cell !== '.' && cell !== 'v' && cell !== ',') throw new Error(`${item.kind} at ${x},${y} on floor ${item.level} overlaps '${cell}'`);
         grid[HOUSE.y + y][HOUSE.x + x] = 'f';
       }
     }

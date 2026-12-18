@@ -49,13 +49,27 @@ export function buildPerson(models: Models, who: Who, look: Appearance = PRESETS
   // The cousin carries a candle in the right hand; the arm is held out in front.
   const candle = who === 'cousin';
   let flame: Mesh | null = null;
+  let lampGlass: StandardMaterial | null = null;
   if (candle) {
     const hand = new TransformNode('hand', scene);
     hand.parent = arms[0]; // the character's right hand (+z is its left)
     hand.position.set(0, -0.56, 0);
     hand.rotation.z = -1.15;
-    grab('ch_candle', 'other', hand);
-    flame = MeshBuilder.CreateSphere('flame', { diameter: 0.05, segments: 6 }, scene);
+    // A hurricane lamp: a dark metal base and cap, a glass chimney, and a ring to carry it by.
+    const metal = new StandardMaterial('lamp-metal', scene);
+    metal.diffuseColor = new Color3(0.13, 0.12, 0.11);
+    metal.specularColor = new Color3(0.4, 0.4, 0.4);
+    lampGlass = new StandardMaterial('lamp-glass', scene);
+    lampGlass.diffuseColor = Color3.Black();
+    lampGlass.disableLighting = true;
+    lampGlass.fogEnabled = false;
+    const part = (mesh: Mesh, y: number, material: StandardMaterial) => { mesh.material = material; mesh.parent = hand; mesh.position.y = y; mesh.isPickable = false; return mesh; };
+    part(MeshBuilder.CreateCylinder('lamp-base', { diameter: 0.1, height: 0.04, tessellation: 12 }, scene), 0.02, metal);
+    part(MeshBuilder.CreateCylinder('lamp-glass', { diameter: 0.075, height: 0.14, tessellation: 12 }, scene), 0.11, lampGlass);
+    part(MeshBuilder.CreateCylinder('lamp-cap', { diameterTop: 0.03, diameterBottom: 0.09, height: 0.05, tessellation: 12 }, scene), 0.205, metal);
+    const handle = part(MeshBuilder.CreateTorus('lamp-ring', { diameter: 0.07, thickness: 0.008, tessellation: 12 }, scene), 0.26, metal);
+    handle.rotation.x = Math.PI / 2;
+    flame = MeshBuilder.CreateSphere('flame', { diameter: 0.045, segments: 6 }, scene);
     const glow = new StandardMaterial('flame', scene);
     glow.disableLighting = true;
     glow.emissiveColor = new Color3(1, 0.7, 0.28);
@@ -63,7 +77,7 @@ export function buildPerson(models: Models, who: Who, look: Appearance = PRESETS
     glow.fogEnabled = false;
     flame.material = glow;
     flame.parent = hand;
-    flame.position.y = 0.2;
+    flame.position.y = 0.1;
     flame.scaling.y = 1.7;
     flame.isPickable = false;
   }
@@ -76,6 +90,12 @@ export function buildPerson(models: Models, who: Who, look: Appearance = PRESETS
     root,
     flame,
     meshes: root.getChildMeshes() as Mesh[],
+    /** The lamp glows when lit and goes dull and dark when it is off. */
+    setLamp(on: boolean) {
+      if (!lampGlass) return;
+      lampGlass.emissiveColor = on ? new Color3(1, 0.74, 0.34) : new Color3(0.05, 0.05, 0.06);
+      lampGlass.alpha = on ? 0.85 : 0.45;
+    },
     /** Removes this person and their tinted materials, so the look can be rebuilt. */
     dispose() {
       root.dispose(false, false);

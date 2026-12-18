@@ -27,7 +27,7 @@ export function createKit(scene: Scene) {
       m.diffuseColor = Color3.FromHexString(color);
       m.specularColor = new Color3(shine, shine, shine);
       m.emissiveColor = m.diffuseColor.scale(glow);
-      m.maxSimultaneousLights = 8;
+      m.maxSimultaneousLights = 10;
       materials.set(key, m);
     }
     return m;
@@ -47,7 +47,7 @@ export function createKit(scene: Scene) {
     const m = new StandardMaterial(name, scene);
     m.diffuseTexture = texture;
     m.specularColor = new Color3(0.08, 0.08, 0.08);
-    m.maxSimultaneousLights = 8;
+    m.maxSimultaneousLights = 10;
     return m;
   }
 

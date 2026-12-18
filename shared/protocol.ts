@@ -22,12 +22,15 @@ export type RelayMessage =
   | { type: 'left'; id: string }                  // to the host
   | { type: 'closed' };                           // to the guests: the host is gone
 export type GuestMessage =
-  | { type: 'input'; seq: number; pos: Vec2; facing: number; moving: boolean; sneak: boolean; voice: number; interact: boolean; throw: boolean; aim: number; warp: number }
-  | { type: 'answer'; believed: boolean };
+  | { type: 'input'; seq: number; pos: Vec2; facing: number; moving: boolean; sneak: boolean; voice: number; interact: boolean; throw: boolean; aim: number; warp: number; lamp: boolean }
+  | { type: 'answer'; believed: boolean }
+  | { type: 'look'; look: unknown };            // what this cousin looks like; the host checks it
 /** `night` goes up with each new game. The snapshot's shape belongs to the game: see web/src/net/mirror.ts. */
 export type HostMessage =
   | { type: 'snapshot'; tick: number; night: number; state: unknown }
-  | { type: 'diary'; text: string };
+  | { type: 'diary'; text: string }
+  | { type: 'intro' }                            // the host pressed play: everyone watches the opening film
+  | { type: 'looks'; looks: Record<string, unknown> }; // how each cousin looks, by id
 
 // HTTP API
 /** One line of the talk with Ammachi. */

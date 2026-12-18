@@ -47,8 +47,9 @@ canvas#map { position: fixed; top: 12px; right: 12px; width: 192px; height: 128p
 #loading-fill { display: block; height: 100%; width: 0; background: #e8b04b; transition: width .2s; }
 #loading-text { font-size: 13px; opacity: .7; }
 button:disabled { opacity: .45; cursor: wait; }
-#look-panel { width: min(560px, 92vw); text-align: left; }
-#look-panel summary { cursor: pointer; text-align: center; color: #ffd98a; }
+#look-panel { width: 100%; text-align: left; }
+#look-panel[hidden] { display: none; }
+#look-panel h2 { font: 700 20px Georgia, serif; color: #ffd98a; margin: 0 0 6px; text-align: center; }
 #look .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 5px 0; }
 #look .row > span { width: 76px; font-size: 13px; opacity: .75; }
 .swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
@@ -70,3 +71,16 @@ button:disabled { opacity: .45; cursor: wait; }
 #room:empty { display: none; }
 #room strong { font-size: 26px; letter-spacing: 4px; color: #ffd98a; }
 #cousins:empty { display: none; }
+
+/* The title screen: the cousin turns in the candle light on the left, the options sit on the right. */
+#overlay.showcase { align-items: flex-end; justify-content: flex-start; overflow-y: auto; padding: 24px 4vw; background: linear-gradient(90deg, #0b0e1a00 0, #0b0e1a00 34%, #0b0e1acc 52%, #0b0e1af2 100%); }
+#overlay.showcase > * { width: min(480px, 92vw); max-width: 100%; box-sizing: border-box; flex-shrink: 0; }
+#overlay.showcase h1 { text-align: center; font-size: 38px; }
+#overlay.showcase #message { font-size: 14px; opacity: .85; margin: 0; }
+#overlay.showcase #name-row, #overlay.showcase label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#look .row input[type=range] { flex: 1; min-width: 140px; accent-color: #e8b04b; margin: 0; padding: 0; }
+#look .row.actions { justify-content: center; margin-top: 8px; }
+#film-diary { position: absolute; right: 5vw; top: 14vh; width: min(440px, 40vw); max-height: 62vh; overflow: hidden; padding: 20px 24px; background: #f4ead5f2; color: #2a1d10; border-radius: 6px; box-shadow: 0 12px 40px #000a; transform: rotate(1.2deg); font-family: Georgia, serif; }
+#film-diary[hidden] { display: none; }
+#film-diary h2 { margin: 0 0 8px; font: 700 20px Georgia, serif; color: #7a2b20; }
+#film-diary-text { margin: 0; font: italic 17px/1.5 Georgia, serif; white-space: pre-wrap; }

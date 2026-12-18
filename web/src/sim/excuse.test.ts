@@ -5,8 +5,8 @@ import { answerExcuse, createGame, stepGame } from './game';
 
 const caughtGame = () => {
   const g = createGame(3, 'easy');
-  g.hasCake = true;
-  g.player = at(1, 4.5, 3.5);
+  g.me.hasCake = true;
+  g.me.pos = at(1, 4.5, 3.5);
   g.objects = [];
   Object.assign(g.adults[0], { state: 'search', wake: 1, pos: at(1, 4, 3.5), facing: 0 });
   stepGame(g, { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 }, 1 / 60);
@@ -16,23 +16,23 @@ const caughtGame = () => {
 describe('talking your way out', () => {
   it('pauses the game on the first catch', () => {
     const g = caughtGame();
-    expect(g.questioning).not.toBeNull();
+    expect(g.me.questioning).not.toBeNull();
     expect(g.over).toBeNull();
   });
 
   it('sends a believed cousin to bed without the cake, without winning', () => {
     const g = caughtGame();
-    answerExcuse(g, true);
+    answerExcuse(g, g.me, true);
     stepGame(g, { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 }, 1 / 60);
     expect(g.over).toBeNull();
-    expect(g.hasCake).toBe(false);
+    expect(g.me.hasCake).toBe(false);
     expect(g.adults.every((a) => a.state === 'sleep')).toBe(true);
-    expect(g.player.y).toBeGreaterThan(25);
+    expect(g.me.pos.y).toBeGreaterThan(25);
   });
 
   it('ends the night if not believed', () => {
     const g = caughtGame();
-    answerExcuse(g, false);
+    answerExcuse(g, g.me, false);
     expect(g.over?.win).toBe(false);
   });
 

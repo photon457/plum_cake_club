@@ -2,7 +2,7 @@
 //   '#' wall   'f' furniture   '.' house floor   ',' yard   'v' verandah   's' stairs   'D' top of the stairs
 //   'F' compound wall   'G' gate   'T' tree, well or plant   'P' pillar   'r' railing   'X' empty air
 import type { Vec2 } from '../../../shared/protocol';
-import { COMPOUND_W, FLOOR_H, MAP, OFFSET, SPAWN, STAIRS } from './layout';
+import { COMPOUND_W, FLOOR_H, FURNITURE, type FurnitureKind, HOUSE, MAP, OFFSET, SPAWN, STAIRS } from './layout';
 
 export { at, BEDS, COMPOUND_H, COMPOUND_W, DOG_MAT, DOORS, FRONT_DOOR, FURNITURE, GATE, HOUSE, KUNJUMON_AREA, KUNJUMON_START, OFFSET, ROOMS, SPAWN, STAIRS, WIN_RADIUS } from './layout';
 
@@ -15,8 +15,15 @@ export function cellAt(x: number, y: number): string {
   return HOUSE_MAP[Math.floor(y)]?.[Math.floor(x)] ?? '#';
 }
 
-/** Walls stop sound and sight. Railings, fences and furniture do not. */
+/** Walls stop sound and sight. Railings and fences stop neither. */
 export const isWall = (x: number, y: number) => cellAt(x, y) === '#';
+
+// Furniture taller than a cousin. Eyes look over anything lower, such as tables, cots and trunks.
+const TALL = new Set<FurnitureKind>(['almirah', 'cupboard', 'fridge', 'pooja', 'tree', 'clock', 'xmastree', 'pulkoodu']);
+const tallCells = new Set(FURNITURE.filter((f) => TALL.has(f.kind)).flatMap((f) =>
+  Array.from({ length: f.w * f.h }, (_, i) =>
+    (HOUSE.y + f.y + Math.floor(i / f.w)) * WIDTH + HOUSE.x + f.x + (i % f.w) + f.level * OFFSET)));
+export const blocksSight = (x: number, y: number) => isWall(x, y) || tallCells.has(Math.floor(y) * WIDTH + Math.floor(x));
 const WALKABLE = '.,vsD';
 export const isBlocked = (x: number, y: number) => !WALKABLE.includes(cellAt(x, y));
 /** Under a roof, where the camera must stay below the ceiling. */
@@ -91,6 +98,23 @@ export function wallsBetween(a: Vec2, b: Vec2): number {
     inside = wall;
   }
   return walls;
+}
+
+/** How far eyes at `from` can see in a direction before a wall or tall furniture, up to `range`. */
+export function sightDistance(from: Vec2, angle: number, range: number): number {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  for (let d = 0; d < range; d += 0.05) if (blocksSight(from.x + dx * d, from.y + dy * d)) return d;
+  return range;
+}
+
+/** Whether eyes at `from`, looking along `facing`, see `p`: near enough, in front of them, and nothing in the way. */
+export function inSight(from: Vec2, facing: number, p: Vec2, range: number, halfAngle: number): boolean {
+  const d = distance(from, p);
+  if (levelOf(from) !== levelOf(p) || d > range) return false;
+  const angle = Math.atan2(p.y - from.y, p.x - from.x);
+  const off = angle - facing;
+  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= halfAngle && sightDistance(from, angle, d) >= d;
 }
 
 function clearWalk(a: Vec2, b: Vec2, r: number): boolean {

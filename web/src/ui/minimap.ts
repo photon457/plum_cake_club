@@ -1,7 +1,8 @@
 // A small map in the corner of the floor you are on, since the close camera cannot see the whole house.
 import { isAwake } from '../sim/family';
-import type { Game } from '../sim/game';
-import { COMPOUND_H, COMPOUND_W, OFFSET, PLAYER_START, WIN_RADIUS, cellAt, levelOf } from '../sim/grid';
+import { type Game, carrier } from '../sim/game';
+import { CONFIG } from '../config';
+import { COMPOUND_H, COMPOUND_W, OFFSET, PLAYER_START, WIN_RADIUS, cellAt, levelOf, sightDistance } from '../sim/grid';
 
 const CELL = 6;
 const COLORS: Record<string, string> = {
@@ -15,7 +16,7 @@ export function createMinimap(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
 
   return function draw(g: Game, yaw: number) {
-    const level = levelOf(g.player);
+    const level = levelOf(g.me.pos);
     const shift = level * OFFSET;
     const px = (x: number) => (x - shift) * CELL;
     const dot = (x: number, y: number, color: string, r = 3) => {
@@ -35,7 +36,7 @@ export function createMinimap(canvas: HTMLCanvasElement) {
     }
     // The gate is the goal once you hold the cake.
     if (level === 0) {
-      c.strokeStyle = g.hasCake ? '#5ef2a0' : '#ffffff44';
+      c.strokeStyle = carrier(g) ? '#5ef2a0' : '#ffffff44';
       c.lineWidth = 2;
       c.beginPath();
       c.arc(px(PLAYER_START.x), PLAYER_START.y * CELL, WIN_RADIUS * CELL, 0, Math.PI * 2);
@@ -46,7 +47,11 @@ export function createMinimap(canvas: HTMLCanvasElement) {
         c.fillStyle = '#ffd96a55';
         c.beginPath();
         c.moveTo(px(a.pos.x), a.pos.y * CELL);
-        c.arc(px(a.pos.x), a.pos.y * CELL, 5 * CELL, a.facing - 0.87, a.facing + 0.87);
+        for (let i = -10; i <= 10; i++) {
+          const angle = a.facing + (CONFIG.adult.sightHalfAngle * i) / 10;
+          const d = sightDistance(a.pos, angle, CONFIG.adult.sightRange);
+          c.lineTo(px(a.pos.x + Math.cos(angle) * d), (a.pos.y + Math.sin(angle) * d) * CELL);
+        }
         c.fill();
       }
       dot(a.pos.x, a.pos.y, isAwake(a) ? '#ff5a4a' : '#8a7fa8');
@@ -56,9 +61,13 @@ export function createMinimap(canvas: HTMLCanvasElement) {
       dot(g.kunjumon.pos.x, g.kunjumon.pos.y, '#f0c02c', 2.2);
     }
 
+    g.cousins.forEach((other, i) => {
+      if (other !== g.me && !other.out && levelOf(other.pos) === level) dot(other.pos.x, other.pos.y, CONFIG.cousinColors[i], 3.5);
+    });
+
     // You, as an arrow pointing where the camera looks.
     c.save();
-    c.translate(px(g.player.x), g.player.y * CELL);
+    c.translate(px(g.me.pos.x), g.me.pos.y * CELL);
     c.rotate(yaw);
     c.fillStyle = '#5ef2e0';
     c.beginPath();

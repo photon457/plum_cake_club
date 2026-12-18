@@ -19,11 +19,13 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
+import type { Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
 import { isActive } from '../sim/events';
 import { type Adult, isAwake } from '../sim/family';
-import { type Game, type Pickup, tensionOf } from '../sim/game';
-import { BEDS, DOG_MAT, OFFSET, at, heightAt, isWall, levelOf, toWorld } from '../sim/grid';
+import { type Game, type Pickup, carrier, tensionOf } from '../sim/game';
+import { ease } from '../net/mirror';
+import { BEDS, DOG_MAT, OFFSET, at, heightAt, levelOf, sightDistance, toWorld } from '../sim/grid';
 import type { NoisyKind } from '../sim/objects';
 import { buildAnimal, buildPerson, type Who } from './art/characters';
 import { createKit } from './art/kit';
@@ -184,6 +186,12 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
     }
   }
   const lastStand = { x: 0, z: 0, yaw: 0, lift: 0 };
+  // The other cousins, built when one first appears. They are shown gliding, as their positions arrive in steps.
+  const others: { model: ReturnType<typeof buildPerson>; shown: { pos: Vec2; facing: number } }[] = [];
+  const otherCousin = (i: number) => (others[i] ??= {
+    model: buildPerson(models, 'cousin', { ...PRESETS.cousin, top: CONFIG.cousinColors[i] }),
+    shown: { pos: { x: -99, y: 0 }, facing: 0 },
+  });
   const kunjumon = person('kunjumon');
   const family = { appachan: person('appachan'), ammachi: person('ammachi'), uncle: person('uncle'), aunty: person('aunty') };
   const dog = buildAnimal(models, 'dog');
@@ -205,7 +213,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   };
   const cones = { appachan: makeCone('t1'), ammachi: makeCone('t2'), uncle: makeCone('t3'), aunty: makeCone('t4') };
 
-  // The torch cone is clipped by walls so what you see matches what they see.
+  // The torch cone is clipped by walls and tall furniture, so what you see matches what they see.
   function drawCone(cone: Mesh, a: Adult) {
     const lift = heightAt(a.pos) + 0.07;
     const shift = levelOf(a.pos) * OFFSET;
@@ -213,8 +221,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
     const indices: number[] = [];
     for (let i = 0; i <= CONE_RAYS; i++) {
       const angle = a.facing + CONFIG.adult.sightHalfAngle * ((2 * i) / CONE_RAYS - 1);
-      let d = 0;
-      while (d < CONFIG.adult.sightRange && !isWall(a.pos.x + Math.cos(angle) * d, a.pos.y + Math.sin(angle) * d)) d += 0.1;
+      const d = sightDistance(a.pos, angle, CONFIG.adult.sightRange);
       positions.push(a.pos.x - shift + Math.cos(angle) * d, lift, -(a.pos.y + Math.sin(angle) * d));
       if (i > 0) indices.push(0, i, i + 1);
     }
@@ -289,14 +296,25 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
         f.mesh.position.set(f.x + Math.sin(clock * f.speed + f.phase) * 1.8, f.y + Math.sin(clock * f.speed * 1.7 + f.phase * 2) * 0.35, f.z + Math.cos(clock * f.speed * 0.8 + f.phase) * 1.8);
         f.mesh.isVisible = Math.sin(clock * 2.2 + f.phase * 5) > -0.25; // they blink
       }
-      const here = levelOf(state.player);
+      const self = state.me;
+      const here = levelOf(self.pos);
       // Turn smoothly toward the direction of travel.
-      const turn = Math.atan2(Math.sin(state.facing - heading), Math.cos(state.facing - heading));
+      const turn = Math.atan2(Math.sin(self.facing - heading), Math.cos(self.facing - heading));
       heading += turn * Math.min(1, dt * 12);
-      const me = toWorld(state.player);
+      const me = toWorld(self.pos);
       Object.assign(lastStand, { x: me.x, z: me.z, yaw: heading, lift: me.y });
-      player.stand(me.x, me.z, heading, dt, state.hiding !== null, me.y);
-      player.meshes.forEach((m) => (m.visibility = state.hiding ? 0.35 : 1));
+      player.stand(me.x, me.z, heading, dt, self.hiding !== null, me.y);
+      player.meshes.forEach((m) => (m.visibility = self.hiding ? 0.35 : 1));
+      others.forEach((o) => o.model.root.setEnabled(false));
+      state.cousins.forEach((cousin, i) => {
+        if (cousin === self || cousin.out) return;
+        const { model, shown } = otherCousin(i);
+        ease(shown, cousin, dt);
+        const p = toWorld(shown.pos);
+        model.root.setEnabled(true);
+        model.stand(p.x, p.z, shown.facing, dt, cousin.hiding !== null, p.y);
+        model.flame!.setEnabled(!cousin.hiding);
+      });
       const kid = toWorld(state.kunjumon.pos);
       kunjumon.stand(kid.x, kid.z, state.kunjumon.facing, dt, false, kid.y);
 
@@ -370,8 +388,12 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
         });
       }
       pickups.forEach((p, i) => pickupMeshes[i].setEnabled(!p.taken));
-      carried.setEnabled(state.hasCake);
-      carried.position.set(me.x, me.y + (state.hiding ? 0.7 : 1.35), me.z);
+      const thief = carrier(state);
+      carried.setEnabled(!!thief);
+      if (thief) {
+        const p = thief === self ? me : toWorld(otherCousin(state.cousins.indexOf(thief)).shown.pos);
+        carried.position.set(p.x, p.y + (thief.hiding ? 0.7 : 1.35), p.z);
+      }
 
       // Dawn: in the last stretch of the night the sky warms before the rooster.
       const dawn = Math.max(0, Math.min(1, (state.time / CONFIG.round.seconds - 0.8) / 0.2));
@@ -406,9 +428,9 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
       const hand = flame.getAbsolutePosition();
       candle.position.set(hand.x, hand.y + 0.1, hand.z);
       const shake = 0.88 + Math.sin(clock * 11) * 0.06 + Math.sin(clock * 23.7) * 0.05 + Math.sin(clock * 3.1) * 0.04;
-      candle.intensity = (state.hiding ? 0.25 : CONFIG.candle.intensity) * shake;
+      candle.intensity = (self.hiding ? 0.25 : CONFIG.candle.intensity) * shake;
       flame.scaling.set(1, 1.7 * (0.85 + (shake - 0.88) * 3), 1);
-      flame.setEnabled(!state.hiding);
+      flame.setEnabled(!self.hiding);
       listAge += dt;
       if (candleShadows && listAge > 0.25) {
         listAge = 0;
@@ -416,13 +438,14 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
       }
 
       ringCooldown -= dt;
-      if (state.loudness > CONFIG.noise.floor && ringCooldown <= 0) {
+      const loudness = Math.max(self.loudness, ...state.clanks.map((k) => k.noise.loudness));
+      if (loudness > CONFIG.noise.floor && ringCooldown <= 0) {
         const mesh = CreateLines('ring', { points: circle }, scene);
         mesh.color = new Color3(1, 0.8, 0.35);
-        const source = state.clanks.length ? state.clanks[state.clanks.length - 1].noise.pos : state.player;
+        const source = state.clanks.length ? state.clanks[state.clanks.length - 1].noise.pos : self.pos;
         const w = toWorld(source, 0.09);
         mesh.position.set(w.x, w.y, w.z);
-        rings.push({ mesh, age: 0, radius: state.loudness * CONFIG.noise.range });
+        rings.push({ mesh, age: 0, radius: loudness * CONFIG.noise.range });
         ringCooldown = 0.25;
       }
       for (let i = rings.length - 1; i >= 0; i--) {
@@ -457,12 +480,12 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
         return;
       }
       // Over the shoulder; close in when hiding so you peek out from the spot.
-      const view = followCamera(state.player, state.hiding ? { ...look, distance: 1.4 } : look);
+      const view = followCamera(self.pos, self.hiding ? { ...look, distance: 1.4 } : look);
       reach = view.distance < reach ? view.distance : reach + (view.distance - reach) * Math.min(1, dt * 6);
-      const eased = followCamera(state.player, { ...look, distance: reach });
+      const eased = followCamera(self.pos, { ...look, distance: reach });
       camera.position.set(eased.eye.x - here * OFFSET, eased.eye.height, -eased.eye.y);
       // The nearer an awake adult, the more the view trembles.
-      const tense = tensionOf(state);
+      const tense = tensionOf(state, self);
       const tremble = tense > 0.35 ? (tense - 0.35) * 0.03 : 0;
       camera.position.x += Math.sin(clock * 53) * tremble;
       camera.position.y += Math.sin(clock * 61) * tremble;

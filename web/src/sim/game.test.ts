@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS, type Game, type Input, type Spot, choiceAt, createGame, stepGame } from './game';
+import { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Game, type Input, type Spot, choiceAt, createGame, scoreOf, stepGame } from './game';
 import { PLAYER_START, findPath } from './grid';
 
 const still: Input = { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 };
@@ -93,5 +93,80 @@ describe('hiding', () => {
     press(g);
     run(g, 3);
     expect(g.me.questioning).not.toBeNull();
+  });
+});
+
+describe('helpful things', () => {
+  it('can reach every pickup', () => {
+    for (const p of PICKUPS) {
+      const spot = beside({ id: p.id, name: p.name, pos: p.pos });
+      expect(Math.hypot(spot.x - p.pos.x, spot.y - p.pos.y), p.id).toBeLessThanOrEqual(CONFIG.interact.reach);
+    }
+  });
+
+  it('oil silences a creaky door', () => {
+    const g = createGame(5);
+    const door = g.objects.find((o) => o.kind === 'door')!;
+    g.me.oil = 1;
+    g.me.pos = { ...door.pos };
+    g.me.pos.x += 0.4;
+    press(g);
+    expect(door.oiled).toBe(true);
+    expect(g.me.oil).toBe(0);
+    g.me.pos = { x: door.pos.x - 3, y: door.pos.y };
+    run(g, 0.05);
+    g.clanks = [];
+    g.me.pos = { ...door.pos };
+    run(g, 0.05);
+    expect(g.clanks).toHaveLength(0);
+  });
+
+  it('a bone keeps Kuttan quiet through a loud noise', () => {
+    const g = createGame(5);
+    g.me.bone = 1;
+    g.me.pos = { x: g.dog.pos.x + 0.6, y: g.dog.pos.y };
+    press(g);
+    expect(g.dog.chewing).toBeGreaterThan(0);
+    run(g, 5, { ...still, voice: 1 });
+    expect(g.dog.barking).toBe(0);
+  });
+
+  it('snacks score extra but make a crunch', () => {
+    const g = createGame(5);
+    const jar = g.pickups.find((p) => p.kind === 'snack' && p.pos.x < 48)!;
+    g.me.pos = beside({ id: jar.id, name: jar.name, pos: jar.pos });
+    press(g);
+    expect(g.snacks).toBe(1);
+    expect(g.clanks.length).toBeGreaterThan(0);
+    g.over = { win: true, reason: '', stars: 1 };
+    g.time = 0;
+    expect(scoreOf(g)).toBe(1000 + 200 + 75 + CONFIG.round.seconds);
+  });
+});
+
+describe('hiding with someone close', () => {
+  const hideWithAdult = () => {
+    const g = createGame(2);
+    const spot = HIDE_SPOTS[1];
+    g.me.pos = beside(spot);
+    press(g);
+    const ammachi = g.adults[2]; // Uncle: Ammachi would stop to check the cake tin first
+    ammachi.state = 'search';
+    ammachi.pos = { x: spot.pos.x + 1.2, y: spot.pos.y };
+    ammachi.path = [];
+    return { g, ammachi };
+  };
+
+  it('a loud sound while holding your breath gives you away', () => {
+    const { g } = hideWithAdult();
+    run(g, 0.3, { ...still, voice: 0.6 });
+    expect(g.me.questioning).not.toBeNull();
+  });
+
+  it('a steady soft snore sends the adult back to bed', () => {
+    const { g, ammachi } = hideWithAdult();
+    run(g, 2.2, { ...still, voice: 0.25 });
+    expect(g.me.questioning).toBeNull();
+    expect(ammachi.state).toBe('return');
   });
 });

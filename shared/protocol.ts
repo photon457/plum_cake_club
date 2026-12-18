@@ -5,7 +5,7 @@ export interface Vec2 { x: number; y: number }
 
 export type FamilyId = 'appachan' | 'ammachi' | 'uncle' | 'aunty' | 'kuttan';
 export type FamilyState = 'sleep' | 'stir' | 'search' | 'chase' | 'return';
-export type GameEventType = 'poltergeist' | 'carol' | 'powerCut' | 'bedCheck' | 'cakeMoved' | 'gulfCall' | 'bells' | 'cat';
+export type GameEventType = 'poltergeist' | 'carol' | 'powerCut' | 'bedCheck' | 'cakeMoved' | 'gulfCall' | 'bells' | 'cat' | 'rain';
 
 // WebSocket: playing together. The relay reads only `join`; everything else goes guest -> host or host -> guests.
 export const MAX_COUSINS = 4;

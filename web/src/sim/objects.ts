@@ -6,7 +6,7 @@ import { at } from './layout';
 
 export type NoisyKind = 'tumblers' | 'chappals' | 'chairs' | 'scraper' | 'door';
 
-export interface NoisyObject { kind: NoisyKind; pos: Vec2 }
+export interface NoisyObject { kind: NoisyKind; pos: Vec2; oiled?: boolean }
 
 export const NOISY: Record<NoisyKind, { loudness: number; sneak: number; message: string }> = {
   tumblers: { loudness: 0.8, sneak: 0.25, message: 'CLANG! The steel tumblers!' },

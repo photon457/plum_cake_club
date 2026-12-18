@@ -6,12 +6,17 @@ import { heardAt, type Noise } from './noise';
 
 export { DOG_MAT };
 
-export interface Dog { pos: Vec2; wake: number; barking: number } // barking = seconds left
+export interface Dog { pos: Vec2; wake: number; barking: number; chewing: number } // seconds left of barking, and of chewing a bone
 
-export const createDog = (): Dog => ({ pos: { ...DOG_MAT }, wake: 0, barking: 0 });
+export const createDog = (): Dog => ({ pos: { ...DOG_MAT }, wake: 0, barking: 0, chewing: 0 });
 
 /** Returns true on the tick he starts barking. */
 export function updateDog(dog: Dog, noises: Noise[], dt: number): boolean {
+  if (dog.chewing > 0) {
+    dog.chewing = Math.max(0, dog.chewing - dt); // too busy with the bone to hear anything
+    dog.wake = 0;
+    return false;
+  }
   if (dog.barking > 0) {
     dog.barking = Math.max(0, dog.barking - dt);
     if (dog.barking === 0) dog.wake = 0.3;

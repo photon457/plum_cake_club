@@ -33,7 +33,7 @@ export const isAwake = (a: Adult) => a.state !== 'sleep' && a.state !== 'stir';
 export const canSee = (a: Adult, p: Vec2) =>
   isAwake(a) && inSight(a.pos, a.facing, p, CONFIG.adult.sightRange, CONFIG.adult.sightHalfAngle);
 
-function goTo(a: Adult, target: Vec2) {
+export function goTo(a: Adult, target: Vec2) {
   a.target = { ...target };
   a.path = findPath(a.pos, target, CONFIG.adult.radius);
 }

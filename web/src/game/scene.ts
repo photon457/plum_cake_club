@@ -22,7 +22,7 @@ import { CONFIG } from '../config';
 import { isActive } from '../sim/events';
 import { type Adult, isAwake } from '../sim/family';
 import type { Game } from '../sim/game';
-import { BEDS, DOG_MAT, FLOOR_H, HOUSE, OFFSET, at, heightAt, isWall, levelOf, toWorld } from '../sim/grid';
+import { BEDS, DOG_MAT, OFFSET, at, heightAt, isWall, levelOf, toWorld } from '../sim/grid';
 import type { NoisyKind } from '../sim/objects';
 import { buildAnimal, buildPerson, type Who } from './art/characters';
 import { buildHouse } from './art/house';
@@ -53,11 +53,11 @@ export function createScene(canvas: HTMLCanvasElement) {
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
   sky.diffuse = new Color3(0.45, 0.52, 0.85);
   sky.groundColor = new Color3(0.1, 0.08, 0.1);
-  sky.intensity = 0.2;
+  sky.intensity = 0.15;
   const moon = new DirectionalLight('moon', new Vector3(0.35, -1, 0.45), scene);
   moon.position = new Vector3(0, 40, 0);
   moon.diffuse = new Color3(0.55, 0.65, 1);
-  moon.intensity = 0.45;
+  moon.intensity = 0.32;
   const candle = new PointLight('candle', new Vector3(22, 1.2, -30), scene);
   candle.diffuse = new Color3(1, 0.7, 0.38);
   candle.specular = new Color3(1, 0.7, 0.4);
@@ -95,7 +95,6 @@ export function createScene(canvas: HTMLCanvasElement) {
     candleShadows.darkness = 0.05;
     candleShadows.getShadowMap()!.refreshRate = 2;
   }
-  const candleList: Mesh[] = [];
   let listAge = 99;
   function refreshCandleList(center: Vector3, extra: Mesh[]) {
     if (!candleShadows) return;
@@ -106,7 +105,6 @@ export function createScene(canvas: HTMLCanvasElement) {
       if (Vector3.Distance(sphere.centerWorld, center) < sphere.radiusWorld + CONFIG.candle.range) list.push(m);
     }
     list.push(...extra);
-    candleList.length = 0;
   }
 
   const person = (who: Who) => {
@@ -198,7 +196,6 @@ export function createScene(canvas: HTMLCanvasElement) {
   let things: TransformNode[] = [];
   let clock = 0;
   let heading = -Math.PI / 2;
-  const lamp = (p: { x: number; y: number }, lift: number) => { const w = toWorld(p, lift); return new Vector3(w.x, w.y, w.z); };
 
   return {
     engine,
@@ -274,7 +271,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       // Lights: the candle, power cuts and the poltergeist.
       const power = !isActive(state, 'powerCut');
       const flicker = isActive(state, 'poltergeist') ? (Math.sin(clock * 37) > 0.2 ? 1 : 0.1) : 1;
-      sky.intensity = (power ? 0.2 : 0.13) * (0.5 + flicker / 2);
+      sky.intensity = (power ? 0.15 : 0.1) * (0.5 + flicker / 2);
       pooja.intensity = (0.75 + Math.sin(clock * 7) * 0.06 + Math.sin(clock * 17.3) * 0.04) * flicker;
       const flame = player.flame!;
       flame.computeWorldMatrix(true);
@@ -320,6 +317,6 @@ export function createScene(canvas: HTMLCanvasElement) {
       scene.render();
     },
     /** For debugging: how many lights and meshes the scene holds. */
-    stats: () => ({ lights: scene.lights.length, meshes: scene.meshes.length, chunks: chunks.length, house: HOUSE, floor: FLOOR_H, lamp: lamp({ x: 0, y: 0 }, 0) }),
+    stats: () => ({ lights: scene.lights.length, meshes: scene.meshes.length, chunks: chunks.length }),
   };
 }

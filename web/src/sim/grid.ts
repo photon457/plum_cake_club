@@ -4,7 +4,7 @@
 import type { Vec2 } from '../../../shared/protocol';
 import { COMPOUND_W, FLOOR_H, MAP, OFFSET, SPAWN, STAIRS } from './layout';
 
-export { at, BEDS, DOG_MAT, DOORS, FRONT_DOOR, FURNITURE, GATE, HOUSE, KUNJUMON_AREA, KUNJUMON_START, OFFSET, ROOMS, SPAWN, STAIRS, WIN_RADIUS } from './layout';
+export { at, BEDS, COMPOUND_H, COMPOUND_W, DOG_MAT, DOORS, FRONT_DOOR, FURNITURE, GATE, HOUSE, KUNJUMON_AREA, KUNJUMON_START, OFFSET, ROOMS, SPAWN, STAIRS, WIN_RADIUS } from './layout';
 
 export const HOUSE_MAP = MAP;
 export const WIDTH = HOUSE_MAP[0].length;

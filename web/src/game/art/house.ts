@@ -128,9 +128,9 @@ export function buildHouse(kit: Kit) {
   {
     const cz = wz(17.5);
     for (const side of [-1, 1]) {
-      const leaf = box(darkWood, 0.95, 2.3, 0.07, wx(14) + side * 1.0, 1.15, cz - 0.55);
-      leaf.rotation.y = side * 1.15;
-      for (const h of [0.5, 1.2, 1.9]) box(brass, 0.12, 0.12, 0.09, wx(14) + side * 0.62, h, cz - 0.3);
+      // Each leaf is swung back flat against the outside of the wall.
+      box(darkWood, 0.95, 2.1, 0.07, wx(14) + side * 1.5, 1.05, cz - 0.55);
+      for (const h of [0.5, 1.2, 1.8]) box(brass, 0.1, 0.1, 0.06, wx(14) + side * 1.5, h, cz - 0.6);
     }
     box(wood, 2.4, 0.18, 1.1, wx(14), DOOR_H + 0.1, cz);
     box(gold, 2.0, 0.05, 0.05, wx(14), DOOR_H + 0.22, cz - 0.55);

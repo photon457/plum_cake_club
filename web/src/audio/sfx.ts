@@ -104,9 +104,20 @@ export function createSfx() {
     lose: (v) => [330, 311, 294, 196].forEach((f, i) => tone(f, 0.5, v * 0.5, { delay: i * 0.3, type: 'sawtooth' })),
     snore: (v, pan) => { hiss(1.3, v * 0.5, 170, { filter: 'lowpass', q: 6, pan }); hiss(1.1, v * 0.15, 700, { delay: 1.6, pan }); },
     cricket: (v) => { for (let i = 0; i < 4; i++) tone(4300, 0.035, v * 0.06, { delay: i * 0.06, pan: 0.6 }); },
+    // The village at night, far away: a temple bell, frogs in the paddy, an owl, and a carol from the church.
+    bell: (v) => { tone(660, 1.8, v * 0.07, { pan: -0.4, to: 650 }); tone(1320, 1.1, v * 0.025, { pan: -0.4 }); },
+    frog: (v) => { for (let i = 0; i < 3; i++) tone(210, 0.09, v * 0.05, { delay: i * 0.14, to: 320, type: 'square', pan: 0.5 }); },
+    owl: (v) => { tone(430, 0.35, v * 0.06, { to: 380, pan: -0.7 }); tone(400, 0.5, v * 0.06, { delay: 0.5, to: 340, pan: -0.7 }); },
+    distantCarol: (v) => {
+      let at = 0;
+      for (const [f, length] of [[392, 0.55], [440, 0.2], [392, 0.35], [330, 1.0], [392, 0.55], [440, 0.2], [392, 0.35], [330, 1.0], [587, 0.8], [587, 0.3], [494, 1.0]]) {
+        tone(f, length, v * 0.045, { delay: at, type: 'triangle', pan: 0.7 });
+        at += length;
+      }
+    },
     rooster: (v) => [600, 800, 700, 500].forEach((f, i) => tone(f, 0.4, v * 0.5, { delay: i * 0.32, to: f * 1.3, type: 'sawtooth' })),
   };
-  const QUIET = new Set(['step', 'snore', 'cricket', 'giggle', 'key']);
+  const QUIET = new Set(['step', 'snore', 'cricket', 'bell', 'frog', 'owl', 'distantCarol', 'giggle', 'key']);
 
   // The hum of the ceiling fans; it stops in a power cut.
   const fan = context.createOscillator();

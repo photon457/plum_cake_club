@@ -17,19 +17,26 @@ async function post(path: string, body: unknown): Promise<Record<string, unknown
   return response.json();
 }
 
-const audio = (url: unknown) => (typeof url === 'string' && url.startsWith('https://') ? url : undefined);
+const audio = (url: unknown) =>
+  (typeof url === 'string' && /^(https:\/\/|data:audio\/mpeg;base64,)/.test(url) ? url : undefined);
 
-/** `typed` is only used by the stand-in judge. */
+/** A typed excuse is judged instead of the recording. */
 export async function askAmmachi(request: ExcuseRequest, typed: string): Promise<ExcuseResponse> {
-  if (API && request.audioBase64) {
+  if (API && (request.audioBase64 || typed.trim())) {
     try {
-      const data = await post('/excuse', request);
+      const data = await post('/excuse', { ...request, text: typed.trim() });
       if (typeof data.believed === 'boolean' && typeof data.reply === 'string') {
         return { believed: data.believed, reply: data.reply.slice(0, 300), audioUrl: audio(data.audioUrl) };
       }
     } catch (error) {
       console.warn('Excuse service unavailable', error);
     }
+  }
+  // A spoken excuse the server could not hear must not count as silence.
+  if (!typed.trim() && request.audioBase64) {
+    return Math.random() < 0.5
+      ? { believed: true, reply: 'Hmm. Go to bed, I did not hear a word.' }
+      : { believed: false, reply: 'Mumbling at this hour? I knew it!' };
   }
   return judgeExcuse(typed, request.holdingCake);
 }

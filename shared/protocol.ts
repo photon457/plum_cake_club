@@ -26,7 +26,7 @@ export type ClientMessage =
   | { type: 'end'; result: 'win' | 'lose'; score: number };
 
 // HTTP API
-export interface ExcuseRequest { audioBase64: string; holdingCake: boolean; room: string }
+export interface ExcuseRequest { audioBase64: string; holdingCake: boolean; room: string; text?: string }
 export interface ExcuseResponse { believed: boolean; reply: string; audioUrl?: string }
 export interface GameEndRequest { names: string[]; result: 'win' | 'lose'; score: number; seconds: number; events: string[] }
 export interface GameEndResponse { diary: string; audioUrl?: string }

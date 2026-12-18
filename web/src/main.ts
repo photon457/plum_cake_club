@@ -133,7 +133,9 @@ async function sendExcuse() {
   el('excuse-answers').hidden = true;
   el('excuse-timer').textContent = '';
   el('excuse-reply').textContent = 'Ammachi stares at you…';
-  const request = { audioBase64: (await mine.recording) ?? '', holdingCake: mine.game.hasCake, room: roomName() };
+  // A typed or picked excuse goes at once, without waiting for the recording to end.
+  const audioBase64 = excuseInput.value.trim() ? '' : (await mine.recording) ?? '';
+  const request = { audioBase64, holdingCake: mine.game.hasCake, room: roomName() };
   const verdict = await askAmmachi(request, excuseInput.value);
   if (asking !== mine) return;
   el('excuse-reply').textContent = `Ammachi: “${verdict.reply}”`;

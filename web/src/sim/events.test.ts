@@ -31,10 +31,10 @@ describe('the night', () => {
 
   it('lets a thrown chappal make noise away from you', () => {
     const g = createGame(1);
-    g.player = { x: 21.5, y: 30.5 };
-    g.facing = 0;
+    g.me.pos = { x: 21.5, y: 30.5 };
+    g.me.facing = 0;
     stepGame(g, { ...still, throw: true }, 1 / 60);
-    expect(g.chappals).toBe(1);
+    expect(g.me.chappals).toBe(1);
     expect(g.clanks[0].noise.pos.x).toBeGreaterThan(5);
   });
 });

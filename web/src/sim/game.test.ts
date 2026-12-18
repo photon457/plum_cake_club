@@ -34,16 +34,16 @@ describe('cake hunt', () => {
   it('needs the key, then wins back at the gate', () => {
     const g = createGame(3);
     const tin = g.tins.find((t) => t.hasCake)!;
-    g.player = beside(tin.spot);
+    g.me.pos = beside(tin.spot);
     press(g);
-    expect(g.hasCake).toBe(false);
-    g.player = beside(g.key);
+    expect(g.me.hasCake).toBe(false);
+    g.me.pos = beside(g.key);
     press(g);
     expect(g.hasKey).toBe(true);
-    g.player = beside(tin.spot);
+    g.me.pos = beside(tin.spot);
     press(g);
-    expect(g.hasCake).toBe(true);
-    g.player = { x: PLAYER_START.x, y: PLAYER_START.y - 1 };
+    expect(g.me.hasCake).toBe(true);
+    g.me.pos = { x: PLAYER_START.x, y: PLAYER_START.y - 1 };
     run(g, 0.1);
     expect(g.over?.win).toBe(true);
   });
@@ -64,11 +64,11 @@ describe('hiding', () => {
   const spot = HIDE_SPOTS.find((s) => s.id === 'table-hall')!;
   const setup = () => {
     const g = createGame(1);
-    g.player = beside(spot);
+    g.me.pos = beside(spot);
     press(g);
-    expect(g.hiding?.id).toBe(spot.id);
+    expect(g.me.hiding?.id).toBe(spot.id);
     // Appachan searching right beside the hiding place.
-    Object.assign(g.adults[0], { state: 'search', wake: 1, pos: { x: g.player.x - 1, y: g.player.y }, path: [], facing: 0 });
+    Object.assign(g.adults[0], { state: 'search', wake: 1, pos: { x: g.me.pos.x - 1, y: g.me.pos.y }, path: [], facing: 0 });
     return g;
   };
 
@@ -76,22 +76,22 @@ describe('hiding', () => {
     const g = setup();
     run(g, 3);
     expect(g.over).toBeNull();
-    expect(g.holding).toBe(true);
+    expect(g.me.holding).toBe(true);
   });
 
   it('gives away a player who makes a sound', () => {
     const g = setup();
     run(g, 0.5, { ...still, voice: 0.4 });
-    expect(g.questioning).not.toBeNull();
+    expect(g.me.questioning).not.toBeNull();
   });
 
   it('does not save a player he watched get in', () => {
     const g = createGame(1);
-    g.player = beside(spot);
-    Object.assign(g.adults[0], { state: 'chase', wake: 1, pos: { x: g.player.x - 2, y: g.player.y }, facing: 0 });
-    expect(choiceAt(g)?.label).toContain('hide');
+    g.me.pos = beside(spot);
+    Object.assign(g.adults[0], { state: 'chase', wake: 1, pos: { x: g.me.pos.x - 2, y: g.me.pos.y }, facing: 0 });
+    expect(choiceAt(g, g.me)?.label).toContain('hide');
     press(g);
     run(g, 3);
-    expect(g.questioning).not.toBeNull();
+    expect(g.me.questioning).not.toBeNull();
   });
 });

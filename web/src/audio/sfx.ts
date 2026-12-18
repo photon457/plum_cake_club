@@ -13,6 +13,19 @@ export function createSfx() {
   let loudUntil = 0; // while our own speakers are loud, the mic should not count them
   let muted = false;
 
+  const clips = new Map<string, Promise<AudioBuffer>>();
+  const load = (url: string) => {
+    let clip = clips.get(url);
+    if (!clip) {
+      clip = fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }).then((b) => context.decodeAudioData(b));
+      clip.catch(() => clips.delete(url)); // try again next time
+      if (!url.startsWith('data:')) clips.set(url, clip); // live replies are played once
+    }
+    return clip;
+  };
+  let talking: AudioBufferSourceNode | null = null;
+  let asked = 0;
+
   function envelope(at: number, length: number, volume: number, pan: number) {
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, at);
@@ -134,7 +147,26 @@ export function createSfx() {
       sound(volume, Math.max(-1, Math.min(1, pan)));
       if (!muted && !QUIET.has(name) && volume > 0.3) loudUntil = Math.max(loudUntil, performance.now() + 900);
     },
-    /** Says a family line aloud with the browser's voice until the Polly recordings are ready. */
+    /** Fetches recordings ahead of time so they play without a delay. */
+    preload(urls: string[]) { for (const url of urls) load(url).catch((error) => console.warn('Voice line missing', error)); },
+    /** Plays a recorded line, cutting off the one before. Resolves when it ends; rejects if it cannot be played. */
+    async voice(url: string, volume: number, pan = 0) {
+      const mine = ++asked;
+      const buffer = await load(url);
+      if (mine !== asked) return; // a newer line was asked for while this one loaded
+      talking?.stop();
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      const side = context.createStereoPanner();
+      source.buffer = buffer;
+      gain.gain.value = volume * 1.6; // the master is at half, and speech must sit above the effects
+      side.pan.value = Math.max(-1, Math.min(1, pan));
+      source.connect(gain).connect(side).connect(master);
+      talking = source;
+      if (!muted) loudUntil = Math.max(loudUntil, performance.now() + buffer.duration * 1000 + 200);
+      await new Promise<void>((resolve) => { source.onended = () => resolve(); source.start(); });
+    },
+    /** Says text with the browser's own voice, for lines that have no recording. */
     say(text: string, pitch: number, volume: number, onEnd?: () => void) {
       if (muted || !('speechSynthesis' in window) || volume < 0.1) return;
       const line = new SpeechSynthesisUtterance(text);

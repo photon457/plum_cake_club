@@ -10,7 +10,7 @@ canvas#game { width: 100%; height: 100%; display: block; outline: none; }
 #bottom { position: fixed; bottom: 24px; left: 0; right: 0; text-align: center; pointer-events: none; }
 #toast { font-size: 18px; margin-bottom: 8px; text-shadow: 0 1px 4px #000; }
 #prompt:not(:empty) { display: inline-block; padding: 6px 14px; border-radius: 8px; background: #0b0e1acc; }
-#overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0e1ae0; text-align: center; padding: 20px; }
+#overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; gap: 12px; background: #0b0e1ae0; text-align: center; padding: 20px; }
 #overlay[hidden] { display: none; }
 button { font: inherit; padding: 10px 22px; border: 0; border-radius: 8px; background: #e8b04b; color: #1b1406; cursor: pointer; }
 
@@ -40,3 +40,9 @@ canvas#map { position: fixed; top: 12px; right: 12px; width: 192px; height: 128p
 #mouse-hint { position: fixed; top: 152px; right: 12px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #0b0e1acc; pointer-events: none; }
 #mouse-hint[hidden] { display: none; }
 #game { touch-action: none; }
+#friends[hidden] { display: none; }
+#friends p { margin: 6px 0; opacity: .8; }
+#code { text-transform: uppercase; }
+#room:empty { display: none; }
+#room strong { font-size: 26px; letter-spacing: 4px; color: #ffd98a; }
+#cousins:empty { display: none; }

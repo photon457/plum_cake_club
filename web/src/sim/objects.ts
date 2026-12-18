@@ -6,7 +6,7 @@ import { at } from './layout';
 
 export type NoisyKind = 'tumblers' | 'chappals' | 'chairs' | 'scraper' | 'door';
 
-export interface NoisyObject { kind: NoisyKind; pos: Vec2; touching: boolean }
+export interface NoisyObject { kind: NoisyKind; pos: Vec2 }
 
 export const NOISY: Record<NoisyKind, { loudness: number; sneak: number; message: string }> = {
   tumblers: { loudness: 0.8, sneak: 0.25, message: 'CLANG! The steel tumblers!' },
@@ -31,20 +31,17 @@ function take<T>(pool: T[], count: number, random: () => number): T[] {
 
 export function placeObjects(random: () => number): NoisyObject[] {
   const things = take(OBJECT_SPOTS, CONFIG.objects.count, random).map((pos) => ({
-    kind: OBJECT_KINDS[Math.floor(random() * OBJECT_KINDS.length)], pos, touching: false,
+    kind: OBJECT_KINDS[Math.floor(random() * OBJECT_KINDS.length)], pos,
   }));
   // The front door is left alone so the first step inside is not a punishment.
   const creaky = DOORS.filter((d) => d.y !== 21).map((d) => ({ x: d.x + 0.5 + d.level * 48, y: d.y + 0.5 }));
-  const doors = take(creaky, CONFIG.objects.creakyDoors, random).map((pos) => ({ kind: 'door' as const, pos, touching: false }));
+  const doors = take(creaky, CONFIG.objects.creakyDoors, random).map((pos) => ({ kind: 'door' as const, pos }));
   return [...things, ...doors];
 }
 
-/** Returns the objects the player has just walked into (once per visit). */
-export function bump(objects: NoisyObject[], player: Vec2): NoisyObject[] {
-  return objects.filter((o) => {
-    const touching = distance(o.pos, player) <= CONFIG.objects.reach;
-    const fresh = touching && !o.touching;
-    o.touching = touching;
-    return fresh;
-  });
+/** Returns the objects a cousin has just walked into (once per visit). */
+export function bump(objects: NoisyObject[], cousin: { pos: Vec2; touching: NoisyObject[] }): NoisyObject[] {
+  const before = cousin.touching;
+  cousin.touching = objects.filter((o) => distance(o.pos, cousin.pos) <= CONFIG.objects.reach);
+  return cousin.touching.filter((o) => !before.includes(o));
 }

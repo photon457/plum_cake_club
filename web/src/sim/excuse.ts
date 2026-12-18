@@ -1,24 +1,31 @@
 // Stand-ins used until the backend (Transcribe + Bedrock) is connected, and if it fails.
 import type { ExcuseResponse, GameEndRequest, GameEndResponse } from '../../../shared/protocol';
+import { type LineKey, pickLine } from '../audio/voices';
 
-const GOOD: [RegExp, string][] = [
-  [/water|thirsty|vellam/i, 'Water? Fine. Drink and go straight to bed.'],
-  [/bathroom|toilet|susu|loo/i, 'Go quickly, and do not wake your Appachan.'],
-  [/star|santa|carol|church|pray|crib/i, 'Ayyo, such a good child. Now sleep, mone.'],
-  [/mosquito|dream|scared|noise|sleep ?walk/i, 'Hmm. Say your prayers and go back to bed.'],
+const GOOD: [RegExp, LineKey][] = [
+  [/water|thirsty|vellam/i, 'ammachi-water'],
+  [/bathroom|toilet|susu|loo/i, 'ammachi-bathroom'],
+  [/star|santa|carol|church|pray|crib/i, 'ammachi-star'],
+  [/mosquito|dream|scared|noise|sleep ?walk/i, 'ammachi-dream'],
 ];
 
+/** A final answer from Ammachi in one of her recorded lines. */
+export function verdict(believed: boolean, key: LineKey): ExcuseResponse {
+  const { text, url } = pickLine(key);
+  return { done: true, believed, reply: text, audioUrl: url };
+}
+
 export function judgeExcuse(text: string, holdingCake: boolean): ExcuseResponse {
-  if (!text.trim()) return { done: true, believed: false, reply: 'Nothing to say? I knew it!' };
-  if (holdingCake) return { done: true, believed: false, reply: 'And that cake is walking with you, is it?' };
-  if (/cake/i.test(text)) return { done: true, believed: false, reply: 'Cake! At least you are honest. No cake for you.' };
+  if (!text.trim()) return verdict(false, 'ammachi-silent');
+  if (holdingCake) return verdict(false, 'ammachi-holding');
+  if (/cake/i.test(text)) return verdict(false, 'ammachi-cake');
   const match = GOOD.find(([pattern]) => pattern.test(text));
-  return match ? { done: true, believed: true, reply: match[1] } : { done: true, believed: false, reply: 'You think your Ammachi was born yesterday?' };
+  return match ? verdict(true, match[1]) : verdict(false, 'ammachi-liar');
 }
 
 export function writeDiary({ names, result, events }: GameEndRequest): GameEndResponse {
   const who = names.join(' and ') || 'Some child';
-  const moments = events.filter((e) => /CLANG|chairs|BOW WOW|AMMACHI|moved the cake|cake is gone|scraper|chappals|found you|breathing/i.test(e)).slice(-3);
+  const moments = events.filter((e) => /CLANG|chairs|BOW WOW|AMMACHI|moved the cake|cake is gone|scraper|chappals|(appachan|ammachi|uncle|aunty) found|breathing/i.test(e)).slice(-3);
   const story = moments.length ? `What a racket! ${moments.join(' ')}` : 'The house was so quiet I could hear my own snoring.';
   const ending = result === 'win'
     ? `By morning my plum cake was gone. ${who} had crumbs on their face. I am proud, but I will not say it.`

@@ -1,7 +1,8 @@
-// The backend: one HTTP API, two Lambdas and a private bucket. See ARCHITECTURE.md §4.
+// The backend: an HTTP API for the AI calls, a WebSocket relay for playing together, and a private bucket. See ARCHITECTURE.md §4.
 import { App, CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
-import { CorsHttpMethod, HttpApi, HttpMethod, type CfnStage } from 'aws-cdk-lib/aws-apigatewayv2';
-import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage, type CfnStage } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
@@ -41,17 +42,18 @@ class AppachanStack extends Stack {
     });
     const speak = new PolicyStatement({ actions: ['polly:SynthesizeSpeech'], resources: ['*'] });
 
+    const lambda = (name: string, environment: Record<string, string>) => new NodejsFunction(this, name, {
+      entry: path(`../lambda/${name}.ts`),
+      projectRoot: path('..'),
+      depsLockFilePath: path('../package-lock.json'),
+      runtime: Runtime.NODEJS_22_X,
+      memorySize: 1024, // more memory also means more CPU, so faster starts
+      timeout: Duration.seconds(20),
+      environment,
+      bundling: { format: OutputFormat.CJS, externalModules: [] },
+    });
     const route = (name: string, route: string, environment: Record<string, string> = {}) => {
-      const fn = new NodejsFunction(this, name, {
-        entry: path(`../lambda/${name}.ts`),
-        projectRoot: path('..'),
-        depsLockFilePath: path('../package-lock.json'),
-        runtime: Runtime.NODEJS_22_X,
-        memorySize: 1024, // more memory also means more CPU, so faster starts
-        timeout: Duration.seconds(20),
-        environment,
-        bundling: { format: OutputFormat.CJS, externalModules: [] },
-      });
+      const fn = lambda(name, environment);
       fn.addToRolePolicy(askClaude);
       fn.addToRolePolicy(speak);
       api.addRoutes({ path: route, methods: [HttpMethod.POST], integration: new HttpLambdaIntegration(`${name}Route`, fn) });
@@ -65,8 +67,29 @@ class AppachanStack extends Stack {
     media.grantPut(gameEnd);
     media.grantRead(gameEnd); // the presigned link is signed with this role
 
+    // Playing together: who is in which room, and the relay between them.
+    const rooms = new Table(this, 'Rooms', {
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'sk', type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const relay = lambda('relay', { TABLE: rooms.tableName });
+    rooms.grantReadWriteData(relay);
+    const integration = (id: string) => ({ integration: new WebSocketLambdaIntegration(id, relay) });
+    const sockets = new WebSocketApi(this, 'Sockets', {
+      connectRouteOptions: integration('Connect'),
+      disconnectRouteOptions: integration('Disconnect'),
+      defaultRouteOptions: integration('Message'),
+    });
+    sockets.grantManageConnections(relay);
+    // A full room sends about 40 messages a second.
+    const stage = new WebSocketStage(this, 'Live', { webSocketApi: sockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 200, burstLimit: 200 } });
+
+    new CfnOutput(this, 'WsUrl', { value: stage.url });
     new CfnOutput(this, 'ApiUrl', { value: api.apiEndpoint });
   }
 }
 
-new AppachanStack(new App(), 'Appachan', { env: { region: 'ap-south-1' } });
+new AppachanStack(new App(), 'Appachan', { env: { region: 'ap-southeast-2' } });

@@ -3,27 +3,31 @@
 
 export interface Vec2 { x: number; y: number }
 
-export type Role = 'host' | 'player' | 'spectator';
 export type FamilyId = 'appachan' | 'ammachi' | 'uncle' | 'aunty' | 'kuttan';
 export type FamilyState = 'sleep' | 'stir' | 'search' | 'chase' | 'return';
-export type Action = 'hide' | 'grab' | 'open' | 'throw';
-export type PingKind = 'stop' | 'go' | 'adult' | 'cake';
 export type GameEventType = 'poltergeist' | 'carol' | 'powerCut' | 'bedCheck' | 'cakeMoved' | 'gulfCall' | 'bells' | 'cat';
 
-export interface PlayerSnapshot { id: string; pos: Vec2; rot: number; anim: string }
-export interface FamilySnapshot { id: FamilyId; pos: Vec2; state: FamilyState; torchDir: number; wake: number }
+// WebSocket: playing together. The relay reads only `join`; everything else goes guest -> host or host -> guests.
+export const MAX_COUSINS = 4;
+export const MAX_MESSAGE = 8000; // characters
+export const ROOM_CODE = /^[A-HJ-NP-Z]{4}$/; // no I or O, which look like 1 and 0
 
-export type ClientMessage =
-  | { type: 'join'; room: string; name: string; role: Role }
-  | { type: 'start'; seed: number; players: { id: string; name: string; role: Role }[] }
-  | { type: 'input'; seq: number; pos: Vec2; rot: number; anim: string; noise: number; action?: Action }
-  | { type: 'snapshot'; tick: number; family: FamilySnapshot[]; players: PlayerSnapshot[]; changed: { id: string; state: string }[] }
-  | { type: 'event'; event: GameEventType; room: string }
-  | { type: 'ping'; kind: PingKind; pos: Vec2 }
-  | { type: 'trigger'; event: GameEventType }
-  | { type: 'caught'; playerId: string }
-  | { type: 'verdict'; playerId: string; believed: boolean; reply: string }
-  | { type: 'end'; result: 'win' | 'lose'; score: number };
+/** The first message. The host leaves `room` out and is given a code. */
+export interface JoinMessage { type: 'join'; room?: string; name: string }
+/** What the relay itself says. Messages from guests always carry `from`; these never do. */
+export type RelayMessage =
+  | { type: 'joined'; room: string; id: string }
+  | { type: 'refused'; reason: string }
+  | { type: 'arrived'; id: string; name: string } // to the host
+  | { type: 'left'; id: string }                  // to the host
+  | { type: 'closed' };                           // to the guests: the host is gone
+export type GuestMessage =
+  | { type: 'input'; seq: number; pos: Vec2; facing: number; moving: boolean; sneak: boolean; voice: number; interact: boolean; throw: boolean; aim: number; warp: number }
+  | { type: 'answer'; believed: boolean };
+/** `night` goes up with each new game. The snapshot's shape belongs to the game: see web/src/net/mirror.ts. */
+export type HostMessage =
+  | { type: 'snapshot'; tick: number; night: number; state: unknown }
+  | { type: 'diary'; text: string };
 
 // HTTP API
 /** One line of the talk with Ammachi. */

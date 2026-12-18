@@ -22,11 +22,11 @@ describe('noisy objects', () => {
   it('clang once per visit, and less when sneaking', () => {
     const volume = (sneak: boolean) => {
       const g = createGame(1);
-      g.objects = [{ kind: 'tumblers', pos: { ...g.player }, touching: false }];
+      g.objects = [{ kind: 'tumblers', pos: { ...g.me.pos } }];
       run(g, 0.05, { ...still, sneak });
-      const loudness = g.loudness;
+      const loudness = g.me.loudness;
       run(g, 2, { ...still, sneak });
-      expect(g.loudness).toBe(0);
+      expect(g.me.loudness).toBe(0);
       return loudness;
     };
     expect(volume(true)).toBeLessThan(volume(false));
@@ -45,7 +45,7 @@ describe('Kuttan', () => {
   it('gets both adults up', () => {
     const g = createGame(1, 'easy');
     g.dog.wake = 0.99;
-    g.player = { x: g.dog.pos.x - 1, y: g.dog.pos.y };
+    g.me.pos = { x: g.dog.pos.x - 1, y: g.dog.pos.y };
     run(g, 0.3, { ...still, voice: 0.8 });
     expect(g.adults.map((a) => a.state)).toEqual(['search', 'search']);
   });
@@ -55,8 +55,8 @@ describe('Ammachi', () => {
   it('raises the alarm when she finds the cake gone', () => {
     const g = createGame(3, 'easy');
     g.kunjumon.fed = true;
-    g.hasCake = true;
-    g.player = { x: 4.5, y: 14.5 };
+    g.me.hasCake = true;
+    g.me.pos = { x: 4.5, y: 14.5 };
     g.objects = [];
     const [appachan, ammachi] = g.adults;
     Object.assign(ammachi, { state: 'search', wake: 1, path: [], lookTimer: CONFIG.adult.lookTime });
@@ -73,12 +73,12 @@ describe('the stairs', () => {
     const g = createGame(1, 'easy');
     const hall = { x: 9.5 + 8, y: 14.5 };
     const appachan = g.adults[0];
-    g.player = { x: 21.5, y: 30.5 };
+    g.me.pos = { x: 21.5, y: 30.5 };
     g.objects = [];
     alertTo(appachan, hall);
     let wentDown = false;
     for (let t = 0; t < 70; t += 1 / 30) {
-      updateAdult(appachan, g.player, [], 1 / 30);
+      updateAdult(appachan, [g.me.pos], [], 1 / 30);
       wentDown ||= appachan.pos.x < 40;
     }
     expect(wentDown).toBe(true);

@@ -23,6 +23,7 @@
     <div class="meter" id="row-kuttan"><span>Kuttan <em id="state-kuttan"></em></span><i><b class="wake"
           id="wake-kuttan"></b></i></div>
     <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
+    <p id="cousins"></p>
     <p>Mouse look · WASD move · Shift sneak · E use / hide · F throw chappal (<span id="chappals"></span>)<br />V /
       wheel zoom · Q R turn · M mute · N noise · Esc frees mouse</p>
   </div>
@@ -45,7 +46,7 @@
         <button id="read-diary">Read it aloud</button>
       </div>
       <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
-      <label>Night
+      <label id="night-row">Night
         <select id="difficulty">
           <option value="easy">Easy: only the grandparents</option>
           <option value="normal" selected>Normal: the whole family</option>
@@ -53,6 +54,12 @@
       </label>
       <button id="useMic">Play with microphone</button>
       <button id="useKeys">Play without microphone</button>
+      <div id="friends" hidden>
+        <p>Up to four cousins can sneak in together, each on their own laptop.</p>
+        <button id="host">Host a game</button>
+        or <input id="code" maxlength="4" size="6" autocomplete="off" placeholder="Code" aria-label="Room code" /> <button id="join">Join</button>
+      </div>
+      <p id="room" role="status"></p>
   </div>
   <div id="excuse" hidden>
     <h2>Ammachi: “Enthaa ivide?”</h2>

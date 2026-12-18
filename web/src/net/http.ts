@@ -1,7 +1,7 @@
 // Calls to the backend's HTTP API. Set VITE_API_URL in web/.env.local to turn them on.
 // Without it, or when a call fails or is slow, the game uses its own stand-ins.
 import type { ExcuseRequest, ExcuseResponse, GameEndRequest, GameEndResponse } from '../../../shared/protocol';
-import { judgeExcuse, writeDiary } from '../sim/excuse';
+import { judgeExcuse, verdict, writeDiary } from '../sim/excuse';
 
 const API = import.meta.env.VITE_API_URL as string | undefined;
 export const hasBackend = Boolean(API);
@@ -37,9 +37,7 @@ export async function askAmmachi(request: ExcuseRequest, typed: string): Promise
   }
   // A spoken excuse the server could not hear must not count as silence.
   if (!typed.trim() && request.audioBase64) {
-    return Math.random() < 0.5
-      ? { done: true, believed: true, reply: 'Hmm. Go to bed, I did not hear a word.' }
-      : { done: true, believed: false, reply: 'Mumbling at this hour? I knew it!' };
+    return Math.random() < 0.5 ? verdict(true, 'ammachi-unheard') : verdict(false, 'ammachi-mumble');
   }
   return judgeExcuse(typed, request.holdingCake);
 }

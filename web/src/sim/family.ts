@@ -2,11 +2,13 @@
 // Runs on the host only. Pure logic so it can be tested without a browser.
 import type { FamilyId, FamilyState, Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
-import { distance, findPath, levelOf, moveCircle, shiftLevel, wallsBetween } from './grid';
+import { distance, findPath, inSight, levelOf, moveCircle, shiftLevel, wallsBetween } from './grid';
 import { heardAt, type Noise } from './noise';
 
+export type AdultId = Exclude<FamilyId, 'kuttan'>; // Kuttan is the dog
+
 export interface Adult {
-  id: FamilyId;
+  id: AdultId;
   bed: Vec2;
   hearing: number;
   pos: Vec2;
@@ -19,7 +21,7 @@ export interface Adult {
   unseenTimer: number;
 }
 
-export function createAdult(id: FamilyId, bed: Vec2, hearing: number): Adult {
+export function createAdult(id: AdultId, bed: Vec2, hearing: number): Adult {
   return {
     id, bed, hearing, pos: { ...bed }, facing: Math.PI / 2, state: 'sleep',
     wake: 0, target: { ...bed }, path: [], lookTimer: 0, unseenTimer: 0,
@@ -28,13 +30,8 @@ export function createAdult(id: FamilyId, bed: Vec2, hearing: number): Adult {
 
 export const isAwake = (a: Adult) => a.state !== 'sleep' && a.state !== 'stir';
 
-export function canSee(a: Adult, p: Vec2): boolean {
-  if (!isAwake(a)) return false;
-  const d = distance(a.pos, p);
-  if (levelOf(a.pos) !== levelOf(p) || d > CONFIG.adult.sightRange || wallsBetween(a.pos, p) > 0) return false;
-  const angle = Math.atan2(p.y - a.pos.y, p.x - a.pos.x) - a.facing;
-  return Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= CONFIG.adult.sightHalfAngle;
-}
+export const canSee = (a: Adult, p: Vec2) =>
+  isAwake(a) && inSight(a.pos, a.facing, p, CONFIG.adult.sightRange, CONFIG.adult.sightHalfAngle);
 
 function goTo(a: Adult, target: Vec2) {
   a.target = { ...target };
@@ -48,6 +45,12 @@ export function alertTo(a: Adult, target: Vec2) {
   a.state = 'search';
   a.lookTimer = 0;
   goTo(a, target);
+}
+
+/** Gives up and walks back to bed. */
+export function goHome(a: Adult) {
+  a.state = 'return';
+  goTo(a, a.bed);
 }
 
 /** Follows the current path. Returns true once there is nowhere left to walk. */
@@ -67,9 +70,9 @@ function walk(a: Adult, speed: number, dt: number): boolean {
   return a.path.length === 0;
 }
 
-/** Advances one tick. Returns true if the adult has caught the player. */
-export function updateAdult(a: Adult, player: Vec2, noises: Noise[], dt: number, hidden = false): boolean {
-  const sees = () => !hidden && canSee(a, player);
+/** Advances one tick. `exposed` is every cousin not safely hidden. Returns the index of the one just caught, or -1. */
+export function updateAdult(a: Adult, exposed: Vec2[], noises: Noise[], dt: number): number {
+  const nearestSeen = () => exposed.filter((p) => canSee(a, p)).sort((p, q) => distance(a.pos, p) - distance(a.pos, q))[0];
   let loudest = 0;
   let source: Vec2 | null = null;
   for (const n of noises) {
@@ -88,13 +91,14 @@ export function updateAdult(a: Adult, player: Vec2, noises: Noise[], dt: number,
       a.lookTimer = 0;
       goTo(a, source);
     }
-    return false;
+    return -1;
   }
 
-  if (sees()) {
+  const seen = nearestSeen();
+  if (seen) {
     a.state = 'chase';
     a.unseenTimer = 0;
-    if (distance(a.target, player) > 0.4 || !a.path.length) goTo(a, player);
+    if (distance(a.target, seen) > 0.4 || !a.path.length) goTo(a, seen);
   } else if (source && a.state !== 'chase') {
     a.state = 'search';
     a.lookTimer = 0;
@@ -103,7 +107,7 @@ export function updateAdult(a: Adult, player: Vec2, noises: Noise[], dt: number,
 
   if (a.state === 'chase') {
     walk(a, CONFIG.adult.chaseSpeed, dt);
-    if (!sees()) {
+    if (!nearestSeen()) {
       a.unseenTimer += dt;
       if (a.unseenTimer >= CONFIG.adult.loseSightTime) { a.state = 'search'; a.lookTimer = 0; }
     }
@@ -111,13 +115,13 @@ export function updateAdult(a: Adult, player: Vec2, noises: Noise[], dt: number,
     if (walk(a, CONFIG.adult.searchSpeed, dt)) {
       a.lookTimer += dt;
       a.facing += dt * 1.6; // sweep the torch around
-      if (a.lookTimer >= CONFIG.adult.lookTime) { a.state = 'return'; goTo(a, a.bed); }
+      if (a.lookTimer >= CONFIG.adult.lookTime) goHome(a);
     }
   } else if (walk(a, CONFIG.adult.searchSpeed, dt)) {
     a.state = 'sleep';
     a.wake = 0.2;
-    return false;
+    return -1;
   }
 
-  return !hidden && levelOf(a.pos) === levelOf(player) && distance(a.pos, player) <= CONFIG.adult.catchDistance && wallsBetween(a.pos, player) === 0;
+  return exposed.findIndex((p) => levelOf(a.pos) === levelOf(p) && distance(a.pos, p) <= CONFIG.adult.catchDistance && wallsBetween(a.pos, p) === 0);
 }

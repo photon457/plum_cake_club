@@ -124,12 +124,13 @@ export function createSfx() {
       if (!muted && !QUIET.has(name) && volume > 0.3) loudUntil = Math.max(loudUntil, performance.now() + 900);
     },
     /** Says a family line aloud with the browser's voice until the Polly recordings are ready. */
-    say(text: string, pitch: number, volume: number) {
+    say(text: string, pitch: number, volume: number, onEnd?: () => void) {
       if (muted || !('speechSynthesis' in window) || volume < 0.1) return;
       const line = new SpeechSynthesisUtterance(text);
       line.lang = 'en-IN';
       line.pitch = pitch;
       line.volume = Math.min(1, volume);
+      if (onEnd) line.onend = onEnd;
       speechSynthesis.cancel();
       speechSynthesis.speak(line);
       loudUntil = performance.now() + 1500;

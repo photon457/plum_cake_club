@@ -5,6 +5,7 @@ import { CONFIG } from './config';
 import { type Look, steer } from './game/follow';
 import { createScene } from './game/scene';
 import { createMinimap } from './ui/minimap';
+import type { TalkLine } from '../../shared/protocol';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
 import { isActive } from './sim/events';
 import { type Cue, type Difficulty, type Game, FAMILY_NAMES, answerExcuse, choiceAt, createGame, scoreOf, smell, stepGame } from './sim/game';
@@ -108,7 +109,8 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
 
 // ----- Caught: Ammachi asks what you are doing here -----
 const excuseInput = el('excuse-text') as HTMLInputElement;
-let asking: { game: Game; left: number; sent: boolean; recording: Promise<string> | null } | null = null;
+type Recording = ReturnType<Mic['record']>;
+let asking: { game: Game; left: number; sent: boolean; recording: Recording | null; history: TalkLine[] } | null = null;
 
 function roomName() {
   const here = levelOf(state.player);
@@ -120,16 +122,47 @@ function roomName() {
 function openExcuse() {
   keys.clear();
   document.exitPointerLock(); // the excuse buttons need the cursor
-  asking = { game: state, left: 10, sent: false, recording: hasBackend && mic ? mic.record(6) : null };
+  asking = { game: state, left: 0, sent: false, recording: null, history: [] };
+  el('excuse-reply').textContent = '';
+  el('excuse').hidden = false;
+  listen(asking);
+}
+
+/** The player's turn to talk. */
+function listen(mine: NonNullable<typeof asking>) {
+  mine.left = 12;
+  mine.sent = false;
   excuseInput.value = '';
   excuseInput.disabled = false;
   el('excuse-answers').hidden = false;
-  el('excuse-reply').textContent = '';
-  el('excuse-hint').textContent = asking.recording
-    ? 'Speak your excuse now. The clip is sent to the game server to be judged, and is not stored.'
-    : 'Type your excuse and press Enter, or pick one.';
-  el('excuse').hidden = false;
+  const recording = hasBackend && mic ? mic.record(10) : null;
+  mine.recording = recording;
+  el('excuse-hint').textContent = recording
+    ? 'Talk to her now; stop and she answers. Your voice is sent to the game server to be understood, and is not stored.'
+    : 'Type what you say and press Enter, or pick one.';
   excuseInput.focus();
+  // Goes by itself once the player stops talking, unless they chose to type.
+  void recording?.clip.then((clip) => {
+    if (clip && asking === mine && mine.recording === recording && !excuseInput.value.trim()) void sendExcuse();
+  });
+}
+
+/** Ammachi says her line; resolves when she has finished, so the mic does not hear her. */
+function ammachiSays(reply: string, audioUrl?: string) {
+  return new Promise<void>((resolve) => {
+    const readingTime = 1500 + reply.length * 60;
+    const say = () => {
+      setTimeout(resolve, readingTime + 4000); // some browsers never report the end of a line
+      if (sfx) sfx.say(reply, 1.4, 1, () => resolve());
+    };
+    if (!audioUrl) {
+      say();
+      return;
+    }
+    const line = new Audio(audioUrl);
+    line.onended = () => resolve();
+    line.play().catch(say);
+  });
 }
 
 async function sendExcuse() {
@@ -140,24 +173,30 @@ async function sendExcuse() {
   el('excuse-answers').hidden = true;
   el('excuse-timer').textContent = '';
   el('excuse-reply').textContent = 'Ammachi stares at you…';
-  // A typed or picked excuse goes at once, without waiting for the recording to end.
-  const audioBase64 = excuseInput.value.trim() ? '' : (await mine.recording) ?? '';
-  const request = { audioBase64, holdingCake: mine.game.hasCake, room: roomName() };
-  const verdict = await askAmmachi(request, excuseInput.value);
+  // A typed or picked line goes at once; otherwise the recording has ended or is cut off here.
+  const typed = excuseInput.value.trim();
+  if (typed || mine.left <= 0) mine.recording?.cancel();
+  const audioBase64 = typed ? '' : (await mine.recording?.clip) ?? '';
+  const request = { audioBase64, holdingCake: mine.game.hasCake, room: roomName(), history: mine.history };
+  const answer = await askAmmachi(request, typed);
   if (asking !== mine) return;
-  el('excuse-reply').textContent = `Ammachi: “${verdict.reply}”`;
-  if (verdict.audioUrl) void new Audio(verdict.audioUrl).play().catch(() => {});
-  else sfx?.say(verdict.reply, 1.4, 1);
-  setTimeout(() => {
-    if (asking !== mine) return;
-    asking = null;
-    el('excuse').hidden = true;
-    excuseInput.blur();
-    answerExcuse(mine.game, verdict.believed);
-    finishIfOver();
-    drawHud();
-    if (playing) captureMouse();
-  }, 3500);
+  const heard = typed || answer.heard || '…';
+  el('excuse-hint').textContent = `You: “${heard}”`;
+  el('excuse-reply').textContent = `Ammachi: “${answer.reply}”`;
+  await ammachiSays(answer.reply, answer.audioUrl);
+  if (asking !== mine) return;
+  if (!answer.done) {
+    mine.history.push({ who: 'child', text: heard }, { who: 'ammachi', text: answer.reply });
+    listen(mine);
+    return;
+  }
+  asking = null;
+  el('excuse').hidden = true;
+  excuseInput.blur();
+  answerExcuse(mine.game, answer.believed);
+  finishIfOver();
+  drawHud();
+  if (playing) captureMouse();
 }
 
 function tickExcuse(dt: number) {

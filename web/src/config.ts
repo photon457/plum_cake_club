@@ -35,5 +35,6 @@ export const CONFIG = {
     calibrationSeconds: 3,
     marginDb: 10,       // this far above room silence counts as nothing (lets whispers through)
     spanDb: 30,         // margin + span = full volume
+    pauseSeconds: 1.2,  // this much quiet after speaking ends the player's turn
   },
 };

@@ -9,11 +9,11 @@ const GOOD: [RegExp, string][] = [
 ];
 
 export function judgeExcuse(text: string, holdingCake: boolean): ExcuseResponse {
-  if (!text.trim()) return { believed: false, reply: 'Nothing to say? I knew it!' };
-  if (holdingCake) return { believed: false, reply: 'And that cake is walking with you, is it?' };
-  if (/cake/i.test(text)) return { believed: false, reply: 'Cake! At least you are honest. No cake for you.' };
+  if (!text.trim()) return { done: true, believed: false, reply: 'Nothing to say? I knew it!' };
+  if (holdingCake) return { done: true, believed: false, reply: 'And that cake is walking with you, is it?' };
+  if (/cake/i.test(text)) return { done: true, believed: false, reply: 'Cake! At least you are honest. No cake for you.' };
   const match = GOOD.find(([pattern]) => pattern.test(text));
-  return match ? { believed: true, reply: match[1] } : { believed: false, reply: 'You think your Ammachi was born yesterday?' };
+  return match ? { done: true, believed: true, reply: match[1] } : { done: true, believed: false, reply: 'You think your Ammachi was born yesterday?' };
 }
 
 export function writeDiary({ names, result, events }: GameEndRequest): GameEndResponse {

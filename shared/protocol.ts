@@ -26,7 +26,12 @@ export type ClientMessage =
   | { type: 'end'; result: 'win' | 'lose'; score: number };
 
 // HTTP API
-export interface ExcuseRequest { audioBase64: string; holdingCake: boolean; room: string; text?: string }
-export interface ExcuseResponse { believed: boolean; reply: string; audioUrl?: string }
+/** One line of the talk with Ammachi. */
+export interface TalkLine { who: 'child' | 'ammachi'; text: string }
+/** The child's turns in one talk. On the last one Ammachi must decide. */
+export const MAX_TALK_TURNS = 4;
+export interface ExcuseRequest { audioBase64: string; holdingCake: boolean; room: string; text?: string; history: TalkLine[] }
+/** `believed` only counts once `done`; until then `reply` asks the child something more. `heard` is what the child said. */
+export interface ExcuseResponse { done: boolean; believed: boolean; reply: string; heard?: string; audioUrl?: string }
 export interface GameEndRequest { names: string[]; result: 'win' | 'lose'; score: number; seconds: number; events: string[] }
 export interface GameEndResponse { diary: string; audioUrl?: string }

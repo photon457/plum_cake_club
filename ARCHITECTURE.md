@@ -16,6 +16,7 @@ winthack/
 ├─ web/                    Vite + TypeScript + Babylon.js
 │  ├─ public/models/       .glb from Blender (house, family, props)
 │  ├─ public/voices/       pre-made Polly mp3, one per line in src/audio/voiceLines.json
+│  ├─ public/sounds/       night, cat and carol recordings; sources in CREDITS.md
 │  └─ src/
 │     ├─ ui/               lobby, HUD, pings, subtitles, end screen, spectator
 │     ├─ game/             house loader, navmesh, player, cameras, interactables

@@ -1,4 +1,23 @@
-// Every sound is made in code with the Web Audio API, so there are no sound files to license.
+// Effects are made in code with the Web Audio API. The night, the cats and the carols are free recordings,
+// listed with their sources in public/sounds/CREDITS.md.
+
+/**
+ * Recordings that replace a made-up sound of the same name; one is picked at random each time.
+ * A new carol is just another file here, e.g. your own family singing in Malayalam.
+ */
+export const RECORDED: Record<string, { files: string[]; gain: number; far?: boolean }> = {
+  meow: { files: ['meow-0', 'meow-1', 'meow-2'], gain: 0.9 },
+  carol: { files: ['carol-bengaluru', 'carol-nowell'], gain: 0.9 },
+  bells: { files: ['bells'], gain: 0.8 },
+  // Out in the village: quiet, and muffled by the walls when you are indoors.
+  tomcat: { files: ['tomcat'], gain: 0.28, far: true },
+  owl: { files: ['owl'], gain: 0.25, far: true },
+  dogs: { files: ['dogs'], gain: 0.4, far: true },
+  bell: { files: ['bell'], gain: 0.3, far: true },
+  distantCarol: { files: ['carol-far'], gain: 0.4, far: true },
+};
+export const NIGHT = 'night';
+const soundUrl = (file: string) => `/sounds/${file}.mp3`;
 
 export function createSfx() {
   const context = new AudioContext();
@@ -261,10 +280,8 @@ export function createSfx() {
     win: (v) => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, v * 0.6, { delay: i * 0.14, type: 'triangle' })),
     lose: (v) => [330, 311, 294, 196].forEach((f, i) => tone(f, 0.5, v * 0.5, { delay: i * 0.3, type: 'sawtooth' })),
     snore: (v, pan) => { hiss(1.3, v * 0.5, 170, { filter: 'lowpass', q: 6, pan }); hiss(1.1, v * 0.15, 700, { delay: 1.6, pan }); },
-    cricket: (v) => { for (let i = 0; i < 4; i++) tone(4300, 0.035, v * 0.06, { delay: i * 0.06, pan: 0.6 }); },
-    // The village at night, far away: a temple bell, frogs in the paddy, an owl, and a carol from the church.
+    // The village at night, far away. These stand in if the recordings cannot be loaded.
     bell: (v) => { tone(660, 1.8, v * 0.07, { pan: -0.4, to: 650 }); tone(1320, 1.1, v * 0.025, { pan: -0.4 }); },
-    frog: (v) => { for (let i = 0; i < 3; i++) tone(210, 0.09, v * 0.05, { delay: i * 0.14, to: 320, type: 'square', pan: 0.5 }); },
     owl: (v) => { tone(430, 0.35, v * 0.06, { to: 380, pan: -0.7 }); tone(400, 0.5, v * 0.06, { delay: 0.5, to: 340, pan: -0.7 }); },
     // Far away: the first four bars from the church, muffled.
     distantCarol: (v) => sing(context.currentTime + 0.05, 0.4, v * 0.03, 0.7, master, 0, 4, 0.45),
@@ -273,7 +290,7 @@ export function createSfx() {
     crunch: (v) => { hiss(0.07, v * 0.5, 2600, { q: 2 }); hiss(0.07, v * 0.4, 3400, { delay: 0.11, q: 2 }); },
     rooster: (v) => [600, 800, 700, 500].forEach((f, i) => tone(f, 0.4, v * 0.5, { delay: i * 0.32, to: f * 1.3, type: 'sawtooth' })),
   };
-  const QUIET = new Set(['step', 'snore', 'cricket', 'heart', 'thunder', 'crunch', 'bell', 'frog', 'owl', 'distantCarol', 'giggle', 'key']);
+  const QUIET = new Set(['step', 'snore', 'heart', 'thunder', 'crunch', 'bell', 'owl', 'dogs', 'tomcat', 'distantCarol', 'giggle', 'key']);
 
   // The hum of the ceiling fans; it stops in a power cut.
   const fan = context.createOscillator();
@@ -295,15 +312,57 @@ export function createSfx() {
   rainSource.connect(rainFilter).connect(rainGain).connect(master);
   rainSource.start();
 
+  // Everything outside comes through one filter, so stepping indoors muffles the whole night.
+  const outdoors = context.createBiquadFilter();
+  outdoors.type = 'lowpass';
+  outdoors.frequency.value = 12000;
+  const outdoorsGain = context.createGain();
+  outdoors.connect(outdoorsGain).connect(master);
+
+  // Frogs and crickets, all night. The file holds a little more than one lap, so the loop has no gap or click.
+  load(soundUrl(NIGHT)).then((buffer) => {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = 3.2;
+    source.loopEnd = 43.2;
+    gain.gain.value = 0.5;
+    source.connect(gain).connect(outdoors);
+    source.start();
+  }).catch((error) => console.warn('Night sounds missing', error));
+
+  async function playRecording({ files, gain: level, far }: (typeof RECORDED)[string], volume: number, pan: number, quiet: boolean) {
+    const buffer = await load(soundUrl(files[Math.floor(Math.random() * files.length)]));
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const side = context.createStereoPanner();
+    source.buffer = buffer;
+    gain.gain.value = volume * level;
+    side.pan.value = pan;
+    source.connect(gain).connect(side).connect(far ? outdoors : master);
+    source.start();
+    if (!muted && !quiet && volume > 0.3) loudUntil = Math.max(loudUntil, performance.now() + Math.min(buffer.duration, 1.5) * 1000);
+  }
+
   return {
     play(name: string, volume = 1, pan = 0) {
-      const sound = sounds[name];
-      if (!sound || volume < 0.02) return;
-      sound(volume, Math.max(-1, Math.min(1, pan)));
-      if (!muted && !QUIET.has(name) && volume > 0.3) loudUntil = Math.max(loudUntil, performance.now() + 900);
+      if (volume < 0.02) return;
+      const side = Math.max(-1, Math.min(1, pan));
+      const synth = () => {
+        sounds[name]?.(volume, side);
+        if (!muted && !QUIET.has(name) && volume > 0.3) loudUntil = Math.max(loudUntil, performance.now() + 900);
+      };
+      if (RECORDED[name]) playRecording(RECORDED[name], volume, side, QUIET.has(name)).catch(synth);
+      else synth();
+    },
+    /** Indoors, the night outside is quieter and duller. */
+    indoors(inside: boolean) {
+      outdoors.frequency.setTargetAtTime(inside ? 1800 : 12000, context.currentTime, 0.25);
+      outdoorsGain.gain.setTargetAtTime(inside ? 0.6 : 1, context.currentTime, 0.25);
     },
     /** Fetches recordings ahead of time so they play without a delay. */
-    preload(urls: string[]) { for (const url of urls) load(url).catch((error) => console.warn('Voice line missing', error)); },
+    preload(urls: string[]) { for (const url of [...urls, ...Object.values(RECORDED).flatMap((r) => r.files.map(soundUrl))]) load(url).catch((error) => console.warn('Recording missing', error)); },
     /** Plays a recorded line, cutting off the one before. Resolves when it ends; rejects if it cannot be played. */
     async voice(url: string, volume: number, pan = 0) {
       const mine = ++asked;

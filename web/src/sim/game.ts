@@ -10,9 +10,9 @@ import { BEDS, PLAYER_START, WIN_RADIUS, distance, isBlocked, levelOf, moveCircl
 import { type Kunjumon, createKunjumon, updateKunjumon } from './kunjumon';
 import type { Noise } from './noise';
 import { NOISY, type NoisyObject, bump, placeObjects } from './objects';
-import { HIDE_SPOTS, KEY_SPOTS, type Spot, TIN_SPOTS } from './spots';
+import { HIDE_SPOTS, KEY_SPOTS, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
 
-export { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS, type Spot };
+export { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Pickup, type Spot };
 
 const JUNK = ['a sewing kit', 'some murukku', 'a pile of old bills', 'old buttons', 'dried chillies'];
 
@@ -38,6 +38,9 @@ export interface Cousin {
   loudness: number;
   hasCake: boolean;
   chappals: number;
+  oil: number;          // oil cans in hand
+  bone: number;
+  snoring: number;      // seconds of a convincing fake snore while hidden
   hiding: Spot | null;
   seenHiding: boolean;  // they were watched getting in, so the spot will not save them
   breath: number;       // seconds of silence held while someone is close
@@ -65,6 +68,8 @@ export interface Game {
   cakeChecked: boolean; // Ammachi has gone to look at the tin since waking
   alarmed: boolean;     // she has found it missing
   noiseMade: number;    // total, for the star rating
+  snacks: number;       // eaten between everyone, for bonus points
+  pickups: Pickup[];
   tins: Tin[];
   key: Spot;
   hasKey: boolean;
@@ -82,7 +87,7 @@ export interface GuestInput extends Input { pos: Vec2; facing: number; moving: b
 export const STILL: Input = { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 };
 
 export const createCousin = (id: string, name: string): Cousin => ({
-  id, name, pos: { ...PLAYER_START }, facing: -Math.PI / 2, warp: 0, touching: [], loudness: 0, hasCake: false, chappals: 2,
+  id, name, pos: { ...PLAYER_START }, facing: -Math.PI / 2, warp: 0, touching: [], loudness: 0, hasCake: false, chappals: 2, oil: 0, bone: 0, snoring: 0,
   hiding: null, seenHiding: false, breath: 0, holding: false, questioning: null, excused: false, out: false,
 });
 
@@ -141,6 +146,8 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     cakeChecked: false,
     alarmed: false,
     noiseMade: 0,
+    snacks: 0,
+    pickups: PICKUPS.map((p) => ({ ...p, taken: false })),
     hasKey: false,
     clanks: [],
     message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate.",
@@ -173,6 +180,34 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
     if (d <= CONFIG.interact.reach) options.push({ d, label, run });
   };
 
+  for (const p of g.pickups) {
+    if (p.taken) continue;
+    add(p.pos, `take ${p.name}`, () => {
+      p.taken = true;
+      if (p.kind === 'oil') { c.oil++; g.say('Oil for the creaky doors. Press E beside one.'); }
+      else if (p.kind === 'bone') { c.bone++; g.say('A chicken bone. Kuttan will love it.'); }
+      else {
+        g.snacks++;
+        clank(g, c, CONFIG.clank.snack, 'crunch');
+        g.say('Crunch! Delicious… and a little loud.');
+      }
+    });
+  }
+  if (c.oil > 0) {
+    for (const o of g.objects) {
+      if (o.kind === 'door' && !o.oiled) {
+        add(o.pos, 'oil the creaky door', () => { o.oiled = true; c.oil--; g.say('Silent as a shadow now.'); });
+      }
+    }
+  }
+  if (c.bone > 0 && g.dog.chewing === 0) {
+    add(g.dog.pos, 'give Kuttan the bone', () => {
+      c.bone--;
+      g.dog.chewing = CONFIG.kuttan.chewSeconds;
+      g.dog.barking = 0;
+      g.say('Kuttan is happily chewing. He will not bark for a while.');
+    });
+  }
   if (g.kunjumon.wanting > 0 && c.hasCake) {
     add(g.kunjumon.pos, 'give Kunjumon a slice', () => {
       g.kunjumon.fed = true;
@@ -302,7 +337,7 @@ export function removeCousin(g: Game, id: string) {
 }
 
 export const scoreOf = (g: Game) =>
-  g.over?.win ? 1000 + g.over.stars * 200 + Math.round(CONFIG.round.seconds - g.time) : 0;
+  g.over?.win ? 1000 + g.over.stars * 200 + g.snacks * 75 + Math.round(CONFIG.round.seconds - g.time) : 0;
 
 /** Before going back to bed, Ammachi looks at the cake. If it is gone, everyone hunts for you. */
 function checkCake(g: Game, ammachi: Adult) {
@@ -352,6 +387,7 @@ function act(g: Game, c: Cousin, input: Input | GuestInput, dt: number): number 
   const moved = 'pos' in input ? followGuest(c, input) : walkCousin(c, input, dt);
   if (!c.hiding) {
     for (const object of bump(g.objects, c)) {
+      if (object.oiled) continue;
       const { loudness, sneak, message } = NOISY[object.kind];
       const volume = input.sneak ? sneak : loudness;
       if (volume === 0) continue;
@@ -360,7 +396,9 @@ function act(g: Game, c: Cousin, input: Input | GuestInput, dt: number): number 
     }
   }
   const walking = moved && !input.sneak ? CONFIG.player.walkNoise * (c.hasCake ? CONFIG.cake.carryNoiseBoost : 1) : 0;
-  return Math.max(walking, input.voice);
+  // A soft snore from a hiding place sounds like someone asleep, so it does not alert anyone.
+  const faking = c.holding && input.voice >= CONFIG.breath.snoreMin && input.voice <= CONFIG.breath.snoreMax;
+  return Math.max(walking, faking ? 0 : input.voice);
 }
 
 /** Advances the night. `input` is this screen's cousin; `guests` holds the latest from everyone else. */
@@ -419,10 +457,21 @@ export function stepGame(g: Game, input: Input, dt: number, guests: Record<strin
       ? g.adults.find((a) => isAwake(a) && levelOf(a.pos) === levelOf(c.pos) && distance(a.pos, c.pos) <= CONFIG.breath.range) : undefined;
     c.holding = near !== undefined;
     if (c.holding && !wasHolding) g.cues.push({ name: 'voice-cousin', pos: c.pos, line: 'cousin-near', by: c.id });
-    if (!near) c.breath = 0;
-    else if (c.breath < CONFIG.breath.seconds) {
-      if (inputOf(c).voice > CONFIG.breath.maxNoise) catchCousin(g, c, `They heard ${who(g, c).replace('You', 'you')} breathing.`, near);
-      else c.breath += dt;
+    if (!near) { c.breath = 0; c.snoring = 0; }
+    else {
+      const voice = inputOf(c).voice;
+      // A steady, soft snore passes for someone asleep in the cupboard: the adults give up and go back to bed.
+      const snore = voice >= CONFIG.breath.snoreMin && voice <= CONFIG.breath.snoreMax;
+      c.snoring = snore ? c.snoring + dt : 0;
+      if (c.snoring >= CONFIG.breath.snoreSeconds) {
+        for (const a of g.adults) {
+          if (isAwake(a) && levelOf(a.pos) === levelOf(c.pos) && distance(a.pos, c.pos) <= CONFIG.breath.range * 2) goHome(a);
+        }
+        c.snoring = 0;
+        g.say(`Zzz… they think it is Appachan snoring. They go back to bed.`);
+      } else if ((!snore && voice > CONFIG.breath.maxNoise) || voice > CONFIG.breath.snoreMax) {
+        catchCousin(g, c, `They heard ${who(g, c).replace('You', 'you')} breathing.`, near);
+      } else if (!snore && c.breath < CONFIG.breath.seconds) c.breath += dt;
     }
     if (g.over) return;
   }
@@ -430,6 +479,15 @@ export function stepGame(g: Game, input: Input, dt: number, guests: Record<strin
   const thief = carrier(g);
   if (thief && atGate(thief.pos)) end(g, true, `${who(g, thief)} got the cake out of the compound. Happy Christmas!`);
   else if (g.time >= CONFIG.round.seconds) end(g, false, 'The rooster crowed. It is morning.');
+}
+
+/** 0..1: how close an awake adult is, for the heartbeat and the camera shake. */
+export function tensionOf(g: Game, c: Cousin): number {
+  let nearest = Infinity;
+  for (const a of g.adults) {
+    if (isAwake(a) && levelOf(a.pos) === levelOf(c.pos)) nearest = Math.min(nearest, distance(a.pos, c.pos));
+  }
+  return Math.max(0, Math.min(1, 1 - nearest / 6));
 }
 
 /** 0..1: how strongly you can smell the cake. */

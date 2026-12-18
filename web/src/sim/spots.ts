@@ -31,6 +31,18 @@ export const TIN_SPOTS: Spot[] = [
   { id: 'store-trunk', name: 'in the store room trunk', pos: at(0, 4.5, 16.5), lift: 0.62 },
 ];
 
+export type PickupKind = 'oil' | 'bone' | 'snack';
+export interface Pickup { id: string; kind: PickupKind; name: string; pos: Vec2; taken: boolean }
+
+/** Things lying about that help: oil for a creaky door, a bone for Kuttan, and snack jars for bonus points. */
+export const PICKUPS: Omit<Pickup, 'taken'>[] = [
+  { id: 'oil', kind: 'oil', name: 'the coconut oil can', pos: at(0, 23.5, 11.5) },
+  { id: 'bone', kind: 'bone', name: 'a chicken bone', pos: at(0, 24.5, 2.5) },
+  { id: 'achappam', kind: 'snack', name: 'the achappam jar', pos: at(0, 16.5, 5.5) },
+  { id: 'kuzhalappam', kind: 'snack', name: 'the kuzhalappam jar', pos: at(0, 10.5, 15.5) },
+  { id: 'unniyappam', kind: 'snack', name: 'the unniyappam jar', pos: at(1, 18.5, 5.5) },
+];
+
 export const KEY_SPOTS: Spot[] = [
   { id: 'pillow', name: "Appachan's pillow", pos: at(1, 2.5, 1.5) },
   { id: 'hook', name: 'the kitchen key hook', pos: at(0, 24.5, 6.5) },

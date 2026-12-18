@@ -24,8 +24,9 @@
           id="wake-kuttan"></b></i></div>
     <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
     <p id="cousins"></p>
-    <p>Mouse look · WASD move · Shift sneak · E use / hide · F throw chappal (<span id="chappals"></span>)<br />V /
-      wheel zoom · Q R turn · M mute · N noise · Esc frees mouse</p>
+    <p id="items"></p>
+    <p>Mouse look · WASD move · Shift sneak · E use / hide / take · F throw chappal (<span id="chappals"></span>)<br />V /
+      wheel zoom · Q R turn · M mute · N noise · Esc frees mouse<br />Hiding with someone close: stay silent, or snore softly (a steady hum) to send them back to bed.</p>
   </div>
   <canvas id="map"></canvas>
   <div id="mouse-hint" hidden>Click to look around with the mouse</div>
@@ -45,6 +46,8 @@
         <p id="diary-text"></p>
         <button id="read-diary">Read it aloud</button>
       </div>
+      <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
+      <details id="look-panel"><summary>Customise your cousin</summary><div id="look"></div></details>
       <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
       <label id="night-row">Night
         <select id="difficulty">
@@ -52,14 +55,27 @@
           <option value="normal" selected>Normal: the whole family</option>
         </select>
       </label>
-      <button id="useMic">Play with microphone</button>
-      <button id="useKeys">Play without microphone</button>
+      <label>Graphics
+        <select id="quality">
+          <option value="low">Low: older laptops</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High: sharper candle shadows</option>
+        </select>
+      </label>
+      <button id="useMic" disabled>Play with microphone</button>
+      <button id="useKeys" disabled>Play without microphone</button>
       <div id="friends" hidden>
         <p>Up to four cousins can sneak in together, each on their own laptop.</p>
         <button id="host">Host a game</button>
         or <input id="code" maxlength="4" size="6" autocomplete="off" placeholder="Code" aria-label="Room code" /> <button id="join">Join</button>
       </div>
       <p id="room" role="status"></p>
+  </div>
+  <div id="film" hidden>
+    <div class="bar"></div>
+    <div id="film-text"><p id="film-caption"></p><p id="film-small"></p></div>
+    <div class="bar bottom"></div>
+    <button id="film-skip">Skip ▸</button>
   </div>
   <div id="excuse" hidden>
     <h2>Ammachi: “Enthaa ivide?”</h2>

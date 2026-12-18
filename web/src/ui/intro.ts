@@ -32,8 +32,7 @@ export const INTRO: Scene[] = [
     seconds: 6,
     from: { eye: w({ x: 27.5, y: 27.2 }, 1.5), target: w({ x: 21.5, y: 32.2 }, 1.0) },
     to: { eye: w({ x: 25.2, y: 28.4 }, 1.35), target: w({ x: 21.5, y: 32.2 }, 1.1) },
-    caption: 'Last year I promised the carol kids a slice for every carol.', small: 'Appachan called it bribery.',
-    sound: 'distantCarol',
+    caption: 'Last year I promised the carol kids a slice for every carol.', small: 'Appachan called it bribery.', // the film music sings the carol here
   },
   {
     seconds: 3,

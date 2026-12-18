@@ -17,7 +17,7 @@ import {
   type Cousin, type Cue, type Difficulty, type Game, type GuestInput, type Input, FAMILY_NAMES, STILL, addCousin, answerExcuse, carrier, choiceAt,
   createGame, isActiveCousin, removeCousin, scoreOf, smell, stepGame, tensionOf, walkCousin,
 } from './sim/game';
-import { ROOMS, distance, levelOf, shiftLevel } from './sim/grid';
+import { ROOMS, distance, isCovered, levelOf, shiftLevel } from './sim/grid';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el('game') as HTMLCanvasElement;
@@ -81,9 +81,8 @@ let mic: Mic | null = null;
 let playing = false;
 let stride = 0;
 let snoreIn = 2;
-let cricketIn = 1;
 let heartIn = 0;
-const far = { frog: 4, owl: 20, bell: 35, distantCarol: 70 }; // seconds until each far-off sound
+const far = { owl: 12, dogs: 25, bell: 40, tomcat: 55, distantCarol: 75 }; // seconds until each far-off sound
 let subtitleLeft = 0;
 
 /** Whose eyes this screen looks through: yours, or another cousin's once you are sent to bed. */
@@ -127,16 +126,12 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
     sfx?.play('snore', Math.max(0, 0.8 - (distance(heard, ears) + floors) / 20), (heard.x - ears.x) / 10);
     snoreIn = 4.5;
   }
-  cricketIn -= dt;
-  if (cricketIn <= 0) {
-    sfx?.play('cricket', 0.6);
-    cricketIn = 1 + Math.random() * 2;
-  }
+  sfx?.indoors(isCovered(ears));
   for (const name of Object.keys(far) as (keyof typeof far)[]) {
     far[name] -= dt;
     if (far[name] <= 0) {
-      sfx?.play(name, 0.7);
-      far[name] = { frog: 3 + Math.random() * 6, owl: 25 + Math.random() * 40, bell: 40 + Math.random() * 40, distantCarol: 90 + Math.random() * 90 }[name];
+      sfx?.play(name, 0.7, Math.random() * 1.6 - 0.8);
+      far[name] = { owl: 30 + Math.random() * 40, dogs: 50 + Math.random() * 50, bell: 60 + Math.random() * 40, tomcat: 60 + Math.random() * 60, distantCarol: 90 + Math.random() * 90 }[name];
     }
   }
   sfx?.fan(!isActive(state, 'powerCut'));
@@ -571,7 +566,6 @@ function tickIntro(dt: number) {
     el('film-small').textContent = now.scene.small ?? '';
   }
   el('film-text').style.opacity = String(now.fade);
-  if (Math.random() < dt * 0.6) sfx?.play('cricket', 0.5);
   return now.shot;
 }
 

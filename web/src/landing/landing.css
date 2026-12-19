@@ -1,19 +1,7 @@
-@import '@fontsource/berkshire-swash/latin-400.css';
-@import '@fontsource/alegreya-sans/latin-400.css';
-@import '@fontsource/alegreya-sans/latin-700.css';
+@import '../design/base.css';
 
-:root {
-  --oxblood: #4d060b;
-  --deep: #3a0408;
-  --velvet: #6b0f16;
-  --cream: #f9ead6;
-  --blush: #e9c3b1;
-  --brass: #e0ae55;
-  --display: 'Berkshire Swash', 'Georgia', serif;
-  --gutter: clamp(20px, 6vw, 96px);
-}
+:root { --gutter: clamp(20px, 6vw, 96px); }
 
-* { box-sizing: border-box; }
 html { background: var(--oxblood); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--cream); font: 400 1.25rem/1.45 'Alegreya Sans', 'Segoe UI', sans-serif; overflow-x: clip; }
 img { display: block; max-width: 100%; height: auto; }
@@ -22,14 +10,7 @@ h2 { font-size: clamp(2.3rem, 4.6vw, 4rem); line-height: 1.08; }
 h3 { font-size: 1.5rem; line-height: 1.15; }
 p { margin: 0; text-wrap: pretty; }
 a { color: inherit; }
-:focus-visible { outline: 3px solid var(--brass); outline-offset: 4px; border-radius: 4px; }
 
-.button {
-  display: inline-block; padding: .72em 1.5em .78em; border: 0; border-radius: 6px;
-  background: var(--cream); color: var(--deep); font: 700 1.2rem/1 'Alegreya Sans', sans-serif; text-decoration: none; cursor: pointer;
-  transition: background .2s;
-}
-.button:hover { background: #fff; }
 .skip { position: fixed; z-index: 20; top: -80px; left: 16px; padding: 10px 18px; background: var(--cream); color: var(--deep); border-radius: 6px; }
 .skip:focus { top: 16px; }
 

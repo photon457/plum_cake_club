@@ -35,6 +35,10 @@ await save(sharp(`${IN}/bedroom-awake.png`), 'bedroom-awake', 2200, 80);
 await save(sharp(`${IN}/cousin-a.png`), 'cousin-a', 700);
 await save(sharp(`${IN}/cousin-b.png`), 'cousin-b', 700);
 for (const name of ['chimney', 'baubles', 'scroll', 'clock', 'lantern']) await ornament(name, 420);
+await save(sharp(`${IN}/digits.png`), 'digits', 2400, 80);
+// The rocket stands in the bottle, so the two keep one frame.
+await save(sharp(`${IN}/rocket.png`), 'rocket', 360);
+await save(sharp(`${IN}/bottle.png`), 'bottle', 360);
 
 // Link preview picture.
 const bg = sharp({ create: { width: 1200, height: 630, channels: 3, background: '#4d060b' } });

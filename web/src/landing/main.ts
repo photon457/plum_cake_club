@@ -1,4 +1,6 @@
 // The landing page's motion: snow, the scroll-driven tiptoe past Appachan, and ornaments that swing. No library.
+import { startCountdown } from './newyear';
+
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,3 +129,5 @@ form.addEventListener('submit', (e) => {
   code.setAttribute('aria-invalid', 'true');
   code.focus();
 });
+
+startCountdown(still.matches);

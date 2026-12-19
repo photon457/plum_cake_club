@@ -1,6 +1,6 @@
 # The landing page's felt figures. Headless, one or more scenes per run:
 #   blender -b -P tools/felt_scenes.py -- appachan [draft]
-# Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland
+# Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feltlib
@@ -448,13 +448,63 @@ def garland(q):
     camera((0, -30, 0.1), (0, 0, 0.1), 60); render('garland', 2600, 300, 96 if q else 32, scale=100 if q else 45)
 
 
+def digits(q):
+    """0 to 9 in ten equal cells on one baseline, for the New Year countdown."""
+    world('#7a4a42', 0.5)
+    # suns, not lamps, so every number is lit the same
+    for col, power, rot in (('#fff1df', 3.6, (48, 0, -38)), ('#ffb59a', 0.9, (70, 0, 55)), ('#ffd9b0', 1.6, (-50, 0, 20))):
+        d = bpy.data.lights.new('sun', 'SUN'); d.color = rgba(col)[:3]; d.energy = power; d.angle = 0.2
+        o = bpy.data.objects.new('sun', d); bpy.context.collection.objects.link(o); o.rotation_euler = [R(a) for a in rot]
+    font = bpy.data.fonts.load(os.path.join(feltlib.HERE, '..', 'node_modules', '@fontsource', 'berkshire-swash', 'files', 'berkshire-swash-latin-400-normal.woff'))
+    for n in range(10):
+        c = bpy.data.curves.new('n', 'FONT'); c.body = str(n); c.font = font; c.size = 2.7; c.extrude = 0.16; c.bevel_depth = 0.05; c.bevel_resolution = 3
+        o = bpy.data.objects.new('n', c); bpy.context.collection.objects.link(o)
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.convert(target='MESH'); o = bpy.context.object
+        xs = [v.co.x for v in o.data.vertices]; mid = (min(xs) + max(xs)) / 2
+        for v in o.data.vertices: v.co.x -= mid
+        o.rotation_euler = (R(90), 0, 0); o.location = (-9 + n * 2, 0, 0)
+        m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = 0.035
+        k = o.modifiers.new('k', 'SMOOTH'); k.iterations = 6
+        bpy.ops.object.modifier_apply(modifier='r'); bpy.ops.object.modifier_apply(modifier='k')
+        done(o, mat(SNOW), hairy=0.028, lump=0.05, count=5200)
+    cam = camera((0, -30, 0.72), (0, 0, 0.72)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 20
+    render('digits', 3200, 480, 128 if q else 32, scale=100 if q else 45)
+
+
+def rocket_view(name, q):
+    studio((0, 0, 1.6), 0.95); cam = camera((0, -20, 2.6), (0, 0, 2.6)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 5.6
+    render(name, 500, 1000, 128 if q else 32, scale=100 if q else 45)
+
+
+def rocket(q):
+    """Stands in the bottle by its stick; the two pictures share one frame."""
+    with group((-0.24, 0, 0), (0, R(4), 0)):
+        rope([(0.12, 0, 0.5), (0.12, 0, 2), (0.12, 0, 3.4)], 0.05, mat('#a8763f'), hairy=0.01, lump=0)
+        for i in range(5):
+            lathe((0, -0.08, 2.45 + i * 0.3), [(0, 0), (0.36, 0), (0.38, 0.04), (0.38, 0.27), (0.36, 0.31), (0, 0.31)], mat(CREAM if i % 2 else RED), hairy=0.02, lump=0.02)
+        lathe((0, -0.08, 3.95), [(0, 0), (0.5, 0), (0.5, 0.05), (0.3, 0.45), (0.12, 0.85), (0, 0.98)], mat(GOLD), hairy=0.02, lump=0.02)
+        ball((0, -0.08, 4.95), 0.11, mat(RED), hairy=0.02, lump=0)
+        for a in (20, 140, 260):
+            with group((0, -0.08, 2.5), (0, 0, R(a))): block((0.5, 0, 0), (0.34, 0.07, 0.5), mat(FIR), rot=(0, R(20), 0), hairy=0.016, lump=0)
+    rocket_view('rocket', q)
+
+
+def bottle(q):
+    lathe((0, 0, 0), [(0, 0), (0.66, 0), (0.74, 0.08), (0.74, 1.15), (0.66, 1.4), (0.34, 1.68), (0.27, 1.8), (0.27, 2.15), (0.34, 2.18), (0.34, 2.3), (0.2, 2.32), (0.17, 2.1)], mat('#2a6a45'), hairy=0.02, lump=0.03)
+    lathe((0, 0, 0.35), [(0.755, 0), (0.775, 0.03), (0.775, 0.6), (0.755, 0.63)], mat(CREAM), hairy=0.016, lump=0.03)
+    for k in range(4):
+        a = k * math.pi / 4; rope([(0.2 * math.cos(a), -0.79, 0.66 + 0.2 * math.sin(a)), (0, -0.81, 0.66), (-0.2 * math.cos(a), -0.79, 0.66 - 0.2 * math.sin(a))], 0.03, mat(RED), hairy=0.01, lump=0)
+    rocket_view('bottle', q)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
 SCENES = {
     'appachan': appachan, 'sleigh': sleigh, 'bedroom': bedroom, 'bedroom-awake': lambda q: bedroom(q, 'wide', 'bedroom-awake'),
     'cousin-a': lambda q: cousin(q, 'a'), 'cousin-b': lambda q: cousin(q, 'b'),
-    'chimney': chimney, 'baubles': baubles, 'scroll': scroll, 'clock': clock, 'lantern': lantern, 'moon': moon, 'garland': garland,
+    'chimney': chimney, 'baubles': baubles, 'scroll': scroll, 'clock': clock, 'lantern': lantern, 'moon': moon, 'garland': garland, 'digits': digits, 'rocket': rocket, 'bottle': bottle,
 }
 for name in [a for a in args if a != 'draft']:
     reset()

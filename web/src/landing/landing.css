@@ -15,12 +15,12 @@ a { color: inherit; }
 .skip:focus { top: 16px; }
 
 /* ---------- nav */
-.nav { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 26px var(--gutter); }
+.nav { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 18px var(--gutter); }
 .nav a { text-decoration: none; }
-.nav-name { font: 1.65rem/1 var(--display); white-space: nowrap; }
+.nav-name { padding: 9px 0; font: 1.65rem/1 var(--display); white-space: nowrap; }
 .nav nav { display: flex; gap: clamp(18px, 2.6vw, 40px); }
-.nav nav a { padding: 6px 0; border-bottom: 2px solid transparent; transition: border-color .2s; }
-.nav nav a:hover { border-color: var(--brass); }
+.nav nav a { padding: 9px 0; text-underline-offset: .4em; }
+.nav nav a:hover { text-decoration: underline 2px var(--brass); }
 
 /* ---------- hero */
 .hero { position: relative; min-height: max(620px, 100svh); overflow: clip; background: radial-gradient(90% 80% at 72% 48%, #7d131a 0%, var(--oxblood) 62%); }
@@ -108,6 +108,27 @@ a { color: inherit; }
 #code-help { margin-top: 1em; min-height: 2.9em; font-size: 1.1rem; color: var(--blush); }
 #code-help.bad { color: #ffd591; }
 
+/* ---------- New Year: felt numbers, and a fuse that burns for one minute before the rocket goes up */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.newyear { --base: clamp(48px, 12vw, 190px); --launch: clamp(190px, 24vw, 330px); position: relative; overflow: clip; min-height: clamp(680px, 92svh, 900px); display: flex; align-items: center; padding: 70px var(--gutter) 190px; background: linear-gradient(var(--oxblood), var(--deep)); }
+.newyear-text { position: relative; z-index: 2; }
+.newyear h2 { max-width: 16ch; }
+.newyear-note { margin-top: .6em; color: var(--blush); }
+.count { --cell: calc(var(--base) * 6 / var(--len, 6)); display: flex; gap: calc(var(--cell) * .3); margin-top: clamp(20px, 4vh, 48px); }
+.count-digits { display: flex; margin-left: calc(var(--cell) * -.03); }
+.digit { width: var(--cell); aspect-ratio: 2 / 3; margin-inline: calc(var(--cell) * -.15); background: url('/assets/landing/digits.webp') calc(var(--n) * 100% / 9) 0 / 1000% 100% no-repeat; filter: brightness(1.3) drop-shadow(0 12px 10px #20020480); }
+.digit:first-child { margin-left: calc(var(--cell) * -.1); }
+.count-unit { margin-top: .05em; padding-right: calc(var(--cell) * .1); text-align: center; font: clamp(1.15rem, 1.9vw, 1.8rem)/1.2 var(--display); color: var(--brass); }
+.launch { position: absolute; z-index: 1; right: max(4vw, calc(50vw - 660px)); bottom: 34px; width: var(--launch); aspect-ratio: 1 / 2; }
+.launch img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fuse { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.fuse path { fill: none; stroke-linecap: round; }
+.fuse-ash { stroke: #16020466; stroke-width: 5; }
+.fuse-left { stroke: #fff; stroke-width: 20; }
+.fuse-cord { stroke: #cfa873; stroke-width: 9; }
+.fuse-twist { stroke: #8c1620; stroke-width: 9; stroke-dasharray: 5 11; stroke-linecap: butt !important; }
+.sparks { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
 footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(--deep); color: var(--blush); }
 .wish { font: clamp(1.8rem, 3.4vw, 2.8rem)/1.2 var(--display); color: var(--cream); margin-bottom: .2em; }
 
@@ -119,31 +140,70 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .ornaments li:nth-child(n + 4) { --drop: 40px; }
   .how { grid-template-columns: 1fr; }
 }
-@media (max-width: 760px), (max-aspect-ratio: 1/1) {
-  .hero { min-height: max(760px, 100svh); }
-  .hero-text { top: 84px; bottom: auto; right: var(--gutter); }
-  .hero h1 { font-size: clamp(3.6rem, 19vw, 8rem); }
+@media (max-width: 760px) and (min-height: 501px), (max-aspect-ratio: 1/1) {
+  .hero { display: flex; flex-direction: column; min-height: max(580px, 100svh); }
+  .hero-text { position: relative; inset: auto; padding: 78px var(--gutter) 0; }
+  .hero h1 { font-size: clamp(3.4rem, min(19vw, 13svh), 8rem); }
   .hero-text p { margin: .7em 0 1em; }
-  .appachan { right: 50%; transform: translateX(50%); height: min(56svh, 106vw); min-height: 0; bottom: -1%; }
-  .sky { left: auto; right: calc(var(--gutter) + 4px); top: 78px; width: 24vw; }
-  .away { left: -42%; width: 150%; }
+  .appachan { position: relative; right: auto; bottom: 0; flex: 1 1 0; align-self: center; width: auto; max-width: 100%; height: 0; min-height: 250px; margin-top: 14px; object-fit: contain; object-position: 50% 100%; }
+  .sky { left: auto; right: calc(var(--gutter) + 4px); top: 76px; width: min(24vw, 15svh); }
   .night { height: 250vh; }
   .room { --h: 62svh; }
   .stage { background: #470509; }
   .room::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 26%; background: linear-gradient(#470509, transparent); }
   .night-text { top: 5svh; }
+  .newyear { --base: clamp(50px, 18.6vw, 134px); --launch: clamp(150px, 44vw, 300px); display: block; min-height: 0; padding-bottom: calc(var(--launch) * 2 + 30px); }
+  .count { gap: calc(var(--cell) * .08); }
 }
 @media (max-width: 620px) {
   body { font-size: 1.15rem; }
-  .nav { padding-top: 20px; }
+  .nav { padding-top: 12px; }
+  .join-row > * { flex: 1 1 100%; text-align: center; }
   .nav nav a:not(:last-child) { display: none; }
   .ornaments { grid-template-columns: 1fr 1fr; }
   .ornaments li { grid-column: auto; --drop: 30px; }
   .ornaments li:nth-child(even) { --drop: 78px; }
   .ornaments li:nth-child(4) { grid-column: auto; }
   .ornaments li:nth-child(5) { grid-column: 1 / -1; justify-self: center; max-width: 60%; }
+  .launch { right: 2vw; }
   .how ol li { padding-left: 58px; }
   .how ol li::before { width: 36px; }
+}
+
+/* short upright phones: a lower room leaves the words their own space */
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) {
+  .room { --h: 47svh; }
+  .night-text { top: 18px; }
+  .night-text h2 { font-size: 1.9rem; }
+  .night-text p { margin: .4em auto .7em; font-size: 1.05rem; line-height: 1.3; }
+  .night-text .needs { margin-top: 8px; font-size: 1rem; }
+}
+
+/* a phone on its side */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .nav { padding-block: 8px; }
+  .hero { min-height: max(340px, 100svh); }
+  .hero-text { bottom: 7%; }
+  .hero h1 { font-size: clamp(3rem, 19svh, 5rem); }
+  .hero-text p { max-width: 34ch; margin: .5em 0 .8em; font-size: 1.1rem; line-height: 1.25; }
+  .appachan { height: 96svh; min-height: 0; right: 2vw; }
+  .sky { top: 56px; width: 25svh; left: 46vw; }
+  .stage::after { content: ''; position: absolute; z-index: 1; inset: 0 0 0 auto; width: 66%; background: linear-gradient(90deg, transparent, #3a0408e6 45%); pointer-events: none; }
+  .night-text { left: 76%; top: 50%; width: 43vw; transform: translate(-50%, -54%); }
+  .night-text h2 { font-size: 1.8rem; }
+  .night-text p { margin: .5em auto .8em; font-size: 1.05rem; line-height: 1.3; }
+  .hint { bottom: 8px; right: 55%; font-size: 1rem; }
+  .soon, .how { padding-top: 48px; padding-bottom: 56px; }
+  .newyear { --base: 9.6vw; --launch: min(22vw, 43svh); min-height: max(330px, 100svh); padding: 24px var(--gutter) 74px; }
+  .newyear h2 { font-size: 2rem; }
+  .count { margin-top: 10px; }
+  .launch { bottom: 14px; }
+}
+
+/* phones and tablets: no flying sleigh, and the lettering is simply there. Same test as the <picture> in index.html */
+@media (max-width: 760px), (max-aspect-ratio: 1/1), (pointer: coarse) {
+  .away { display: none; }
+  .hero h1 span { animation: none; -webkit-mask: none; mask: none; }
 }
 
 /* still page: the room is one picture, with the cousin halfway across it */

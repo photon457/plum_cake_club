@@ -32,7 +32,11 @@
       <canvas class="snow" aria-hidden="true"></canvas>
       <div class="sky" aria-hidden="true">
         <img class="moon" src="/assets/landing/moon.webp" width="480" height="480" alt="" />
-        <div class="away"><div class="glide"><img class="sleigh" src="/assets/landing/sleigh.webp" width="900" height="352" alt="" /></div></div>
+        <div class="away"><div class="glide"><picture>
+          <!-- no flying sleigh on phones and tablets, so they do not download it either; same test as in landing.css -->
+          <source media="(max-width: 760px), (max-aspect-ratio: 1/1), (pointer: coarse)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+          <img class="sleigh" src="/assets/landing/sleigh.webp" width="900" height="352" alt="" />
+        </picture></div></div>
       </div>
       <div class="hero-text">
         <h1 id="hello"><span>Merry</span> <span>Christmas</span></h1>
@@ -110,6 +114,25 @@
         </div>
         <p id="code-help" role="status">Play on a laptop with a keyboard and a mouse.</p>
       </form>
+    </section>
+
+    <section class="newyear" id="new-year" aria-labelledby="newyear-title">
+      <canvas class="sparks" aria-hidden="true"></canvas>
+      <div class="newyear-text">
+        <h2 id="newyear-title">The next year is on a short fuse</h2>
+        <p class="newyear-note">Midnight on 31 December, Indian time.</p>
+        <p class="sr-only" id="newyear-left" role="timer"></p>
+        <div class="count" aria-hidden="true"></div>
+      </div>
+      <svg class="fuse" aria-hidden="true">
+        <defs><mask id="unburnt" maskUnits="userSpaceOnUse"><path class="fuse-left" /></mask></defs>
+        <path class="fuse-ash" />
+        <g mask="url(#unburnt)"><path class="fuse-cord" /><path class="fuse-twist" /></g>
+      </svg>
+      <div class="launch" aria-hidden="true">
+        <img class="rocket" src="/assets/landing/rocket.webp" width="360" height="720" alt="" loading="lazy" />
+        <img class="bottle" src="/assets/landing/bottle.webp" width="360" height="720" alt="" loading="lazy" />
+      </div>
     </section>
   </main>
 

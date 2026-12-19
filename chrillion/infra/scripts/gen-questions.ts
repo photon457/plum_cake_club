@@ -1,15 +1,18 @@
-// Writes the question bank, shared/bank.json, ahead of time with Claude on Bedrock. No question is made during a game.
+// Writes the question bank, shared/bank.json, ahead of time with an AI on OpenRouter. No question is made during a game.
 //   npm --prefix infra run questions             adds five questions for every theme
 //   npm --prefix infra run questions -- music    only themes with "music" in the name
-// Uses the AWS login. A full run costs well under a dollar. Read the new questions before you commit them.
-import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
-import { readFileSync, writeFileSync } from 'node:fs';
+// Needs OPENROUTER_API_KEY, in web/.env.local or the environment. Read the new questions before you commit them.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { QUESTIONS, type Question, TIERS, faults, normalise } from '../../shared/questions';
+import { QUESTIONS, type Question, TIERS, faults, normalise } from '../../../shared/chrillion/questions';
 
-const MODEL = 'global.anthropic.claude-opus-5-5';
+const ENV = fileURLToPath(new URL('../../../web/.env.local', import.meta.url));
+if (existsSync(ENV)) process.loadEnvFile(ENV);
+const KEY = process.env.OPENROUTER_API_KEY;
+if (!KEY) throw new Error('Put OPENROUTER_API_KEY in web/.env.local first.');
+const MODEL = process.env.OPENROUTER_WRITER || 'anthropic/claude-opus-5.5';
 const EACH = 5;
-const BANK = fileURLToPath(new URL('../../shared/bank.json', import.meta.url));
+const BANK = fileURLToPath(new URL('../../../shared/chrillion/bank.json', import.meta.url));
 const THEMES = [
   'food and drink at Christmas and in winter',
   'films, television and books about Christmas or winter',
@@ -31,6 +34,7 @@ A good question:
 - asks for one kind of thing, with a clear test of what is right, so nobody can argue about it
 - has at least 25 right answers, some that everyone thinks of and some that few do
 - does not depend on opinion, on this year's news, or on one country's shops or television
+- belongs to Christmas, winter or the New Year, and not just to any day of the year
 - is not a smaller, larger or reworded version of another question
 
 The answers:
@@ -43,25 +47,30 @@ The answers:
 
 Sort the answers by how many players in a hundred would give them:
 "10": 20 or more, the first things everyone says (2 to 4 answers)
-"25": 10 to 20 (3 to 6 answers)
-"45": 4 to 10
+"25": 9 to 20 (3 to 6 answers)
+"45": 4 to 9
 "70": 1 to 4
 "100": fewer than 1, yet still clearly right
 
 Reply with a JSON array only, each item being:
 {"id": "one short lowercase word", "prompt": "Name ...", "answers": {"10": [], "25": [], "45": [], "70": [], "100": []}}`;
 
-const bedrock = new BedrockRuntimeClient({ region: process.env.AWS_REGION ?? 'ap-southeast-2' });
-
 async function write(theme: string): Promise<Question[]> {
-  const { output, stopReason } = await bedrock.send(new ConverseCommand({
-    modelId: MODEL,
-    system: [{ text: SYSTEM }],
-    messages: [{ role: 'user', content: [{ text: `Write ${EACH} questions on this theme: ${theme}.\n\nAlready used, so do not repeat or come close to these:\n${QUESTIONS.map((q) => `- ${q.prompt}`).join('\n')}` }] }],
-    inferenceConfig: { maxTokens: 24000 },
-  }));
-  const text = output?.message?.content?.map((block) => block.text ?? '').join('') ?? '';
-  if (stopReason !== 'end_turn') throw new Error(`stopped early: ${stopReason}`);
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 24000,
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content: `Write ${EACH} questions on this theme: ${theme}.\n\nAlready used, so do not repeat or come close to these:\n${QUESTIONS.map((q) => `- ${q.prompt}`).join('\n')}` },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`OpenRouter answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  const { choices: [{ message, finish_reason: reason }] } = await response.json() as { choices: { message: { content: string }; finish_reason: string }[] };
+  const text = message.content;
+  if (reason !== 'stop') throw new Error(`stopped early: ${reason}`);
   return JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
 }
 

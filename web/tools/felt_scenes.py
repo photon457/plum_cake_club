@@ -1,6 +1,7 @@
 # The landing page's felt figures. Headless, one or more scenes per run:
 #   blender -b -P tools/felt_scenes.py -- appachan [draft]
 # Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle tin lid seal slip
+#   for Chrillion: climber treetop house-a house-b church cloud parachute gingerbread planet summit coal cane bell tinsel
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feltlib
@@ -557,6 +558,205 @@ def slip(q):
     render('slip', 600, 420, 128 if q else 32, scale=100 if q else 60)
 
 
+# ------------------------------------------------------------------ Chrillion: things you pass on the way up
+def front(name, w, h, size, q, z=0, k=1.0):
+    studio((0, 0, z), k); cam = camera((0, -20, z), (0, 0, z)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = size
+    render(name, w, h, 128 if q else 32, scale=100 if q else 45)
+
+
+def plump_star(r=1.0, waist=0.56, thick=0.34):
+    """A stuffed five-pointed star facing -y."""
+    V, F, n = [(0, -thick, 0), (0, thick, 0)], [], 10
+    for i in range(n):
+        a = i * math.pi / 5 + math.pi / 2; d = r if i % 2 == 0 else r * waist
+        V.append((math.cos(a) * d, 0, math.sin(a) * d))
+        V.append((math.cos(a) * d * 0.62, -thick * 0.86, math.sin(a) * d * 0.62))
+        V.append((math.cos(a) * d * 0.62, thick * 0.86, math.sin(a) * d * 0.62))
+    for i in range(n):
+        j = (i + 1) % n; o, f, b, o2, f2, b2 = 2 + i * 3, 3 + i * 3, 4 + i * 3, 2 + j * 3, 3 + j * 3, 4 + j * 3
+        F += [(0, f, f2), (1, b2, b), (f, o, o2, f2), (o, b, b2, o2)]
+    me = bpy.data.meshes.new('star'); me.from_pydata(V, [], F); me.update()
+    o = bpy.data.objects.new('star', me); bpy.context.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o; o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    m = o.modifiers.new('s', 'SUBSURF'); m.levels = m.render_levels = 4
+    return o
+
+
+def climber(q):
+    """The player's star. Cream, because the game dyes it a different colour for everyone."""
+    done(plump_star(1.62, 0.43, 0.46), mat('#fff3dc'), hairy=0.028, lump=0.03, count=6000)
+    dk = mat(DARK, 'smooth', rough=0.12)
+    with group((0, -0.09, 0), (0, 0, 0), 1.12):
+      for d in (-1, 1):
+          ball((0.2 * d, -0.43, 0.06), (0.062, 0.04, 0.082), dk, **BARE)
+          ball((0.2 * d - 0.018, -0.47, 0.092), 0.016, mat('#ffffff', 'glow', power=1.5), **BARE)
+          ball((0.36 * d, -0.385, -0.08), (0.085, 0.03, 0.06), mat('#e58f78'), hairy=0.01, lump=0)
+      arc(0, -0.075, 0.085, -0.44, 0.06, dk, 0.016)
+    front('climber', 700, 700, 2.75, q, 0)
+
+
+def treetop(q):
+    """The top of the tree, where every climb starts."""
+    brush_tree(4.6, 1.75, 5)
+    rnd = random.Random(8)
+    for i in range(34):
+        t = 0.1 + 0.8 * i / 34; z = 4.4 * (1 - t) * 0.98 + 0.2; reach = 1.62 * t ** 0.85 + 0.02
+        a = -math.pi / 2 + math.sin(i * 2.4) * 1.25
+        p = (math.cos(a) * reach, math.sin(a) * reach, z); c = (RED, GOLD, CREAM)[i % 3]
+        ball(p, 0.1 + 0.05 * rnd.random(), mat(c, 'metal', rough=0.3) if i % 3 == 1 else mat(c), **({} if i % 3 == 1 else dict(hairy=0.014, lump=0)) | (BARE if i % 3 == 1 else {}))
+        if i % 2: ball((p[0] + 0.24, p[1] - 0.05, p[2] - 0.12), 0.045, mat('#ffcf7a', 'glow', power=9), **BARE)
+    front('treetop', 1000, 1250, 5.2, q, 2.35)
+
+
+def house(w, h, wall, roof, seed, church=False):
+    rnd = random.Random(seed); glow = mat('#ffb84d', 'glow', power=3.4); frame = mat(CREAM)
+    block((0, 0, h / 2), (w, 1.2, h), mat(wall), hairy=0.016, lump=0.02)
+    for d in (-1, 1):
+        a = R(42); L = w * 0.5 / math.cos(a) + 0.22
+        x = d * (w * 0.25 + 0.03); z = h + w * 0.25 * math.tan(a) + 0.03
+        block((x, 0, z), (L, 1.5, 0.16), mat(roof), rot=(0, d * a, 0), hairy=0.016, lump=0.02)
+        block((x, -0.02, z + 0.13), (L * 0.98, 1.54, 0.17), mat(SNOW), rot=(0, d * a, 0), round_=0.08, hairy=0.022, lump=0.08)
+    V = [(-w / 2, -0.58, h), (w / 2, -0.58, h), (0, -0.58, h + w * 0.45)]; me = bpy.data.meshes.new('gable'); me.from_pydata(V, [], [(0, 1, 2)]); me.update()
+    o = bpy.data.objects.new('gable', me); bpy.context.collection.objects.link(o); me.materials.append(mat(wall))
+    def window(x, z, ww=0.3, hh=0.4):
+        block((x, -0.62, z), (ww + 0.12, 0.06, hh + 0.12), frame, round_=0.02, hairy=0.01, lump=0)
+        block((x, -0.66, z), (ww, 0.04, hh), glow, round_=0.01, **BARE)
+        block((x, -0.69, z), (0.035, 0.03, hh), frame, round_=0.01, **BARE); block((x, -0.69, z), (ww, 0.03, 0.035), frame, round_=0.01, **BARE)
+        block((x, -0.7, z - hh / 2 - 0.08), (ww + 0.2, 0.14, 0.08), mat(SNOW), round_=0.04, hairy=0.014, lump=0.02)
+    if church:
+        window(0, h * 0.72, 0.36, 0.62)
+        block((0, -0.64, 0.36), (0.46, 0.08, 0.72), mat('#4a2418'), round_=0.05, hairy=0.01)
+        block((0, 0, h + w * 0.45 + 0.45), (0.62, 0.62, 1.1), mat(wall), hairy=0.014, lump=0.02)
+        block((0, -0.33, h + w * 0.45 + 0.52), (0.26, 0.04, 0.4), glow, round_=0.02, **BARE)
+        lathe((0, 0, h + w * 0.45 + 0.96), [(0.56, 0), (0.5, 0.06), (0.2, 0.62), (0.03, 1.1), (0, 1.12)], mat(SNOW), hairy=0.02, lump=0.04)
+        g = mat(GOLD, 'metal'); top = h + w * 0.45 + 2.02
+        rope([(0, 0, top), (0, 0, top + 0.28), (0, 0, top + 0.52)], 0.03, g, **BARE); rope([(-0.15, 0, top + 0.33), (0, 0, top + 0.33), (0.15, 0, top + 0.33)], 0.03, g, **BARE)
+    else:
+        block((-w * 0.24, -0.64, 0.4), (0.44, 0.08, 0.8), mat(FIR if wall != FIR else RED), round_=0.05, hairy=0.01)
+        ring((-w * 0.24, -0.71, 0.56), 0.12, 0.04, mat(GOLD), rot=(R(90), 0, 0), hairy=0.014, lump=0)
+        window(w * 0.23, h * 0.44, 0.42, 0.42); window(0, h + w * 0.12, 0.26, 0.3)
+        block((w * 0.27, 0.15, h + w * 0.42), (0.28, 0.28, 0.8), mat('#7a2a20'), hairy=0.012, lump=0.02)
+        block((w * 0.27, 0.15, h + w * 0.42 + 0.42), (0.36, 0.36, 0.14), mat(SNOW), round_=0.06, hairy=0.02, lump=0.04)
+
+
+def house_a(q): house(2.2, 1.5, '#9c2a22', '#5b1216', 1); front('house-a', 900, 1000, 3.5, q, 1.5)
+def house_b(q): house(2.5, 1.2, '#d8b98a', '#7a1a1e', 2); front('house-b', 1000, 900, 3.7, q, 1.35)
+def church(q): house(1.9, 1.8, '#efe0c6', '#6b0d16', 3, True); front('church', 800, 1400, 6.0, q, 2.75)
+
+
+def cloud(q):
+    rnd = random.Random(6); m = mat('#f6e6d6')
+    for x, z, r in ((-1.5, -0.1, 0.62), (-0.75, 0.25, 0.85), (0.2, 0.42, 1.0), (1.1, 0.12, 0.8), (1.75, -0.18, 0.5), (0.1, -0.2, 0.75), (-0.8, -0.25, 0.62), (0.9, -0.3, 0.6)):
+        o = ball((x, rnd.uniform(-0.2, 0.2), z), (r * 0.86, r * 0.7, r * 0.8), m, hairy=0, lump=0.05); fuzz(o, 0.045, 6000, 2.0)
+    front('cloud', 1200, 700, 5.2, q, 0.1, 0.9)
+
+
+def parachute(q):
+    with group((0, 0, -1.75)): gift(0.95, CREAM, RED)
+    for i in range(8):
+        a = i * math.tau / 8 + R(22)
+        V, F = [], []
+        for j in range(9):
+            t = j / 8 * math.pi / 2; rr = 1.35 * math.sin(t); zz = 0.45 + 1.1 * math.cos(t)
+            for k in range(7):
+                b = a + (k / 6) * math.tau / 8; puff = 1 + 0.05 * math.sin(k / 6 * math.pi)
+                V.append((rr * math.cos(b) * puff, rr * math.sin(b) * puff, zz))
+        for j in range(8):
+            for k in range(6): c = j * 7 + k; F.append((c, c + 1, c + 8, c + 7))
+        me = bpy.data.meshes.new('silk'); me.from_pydata(V, [], F); me.update(); o = bpy.data.objects.new('silk', me); bpy.context.collection.objects.link(o)
+        s = o.modifiers.new('t', 'SOLIDIFY'); s.thickness = 0.05
+        done(o, mat(RED if i % 2 else CREAM), hairy=0.016, lump=0.01)
+        rope([(1.36 * math.cos(a), 1.36 * math.sin(a), 0.46), (0.75 * math.cos(a), 0.75 * math.sin(a), -0.25), (0, 0, -0.82)], 0.014, mat(GOLD), **BARE)
+    front('parachute', 800, 1000, 4.0, q, 0.0)
+
+
+def gingerbread(q):
+    m = mat('#a8602c'); ic = mat(SNOW)
+    ball((0, 0, 0.95), (0.62, 0.26, 0.6), m, hairy=0.012, lump=0.03); ball((0, 0, 0.0), (0.5, 0.24, 0.62), m, hairy=0.012, lump=0.03)
+    for d in (-1, 1):
+        rope([(0.25 * d, 0, 0.3), (0.65 * d, 0, 0.42), (1.02 * d, 0, 0.72 if d > 0 else 0.2)], 0.22, m, hairy=0.012, lump=0.02); ball((1.04 * d, 0, 0.74 if d > 0 else 0.18), 0.22, m, hairy=0.012, lump=0)
+        rope([(0.2 * d, 0, -0.35), (0.34 * d, 0, -0.75), (0.45 * d, 0, -1.05)], 0.24, m, hairy=0.012, lump=0.02); ball((0.46 * d, 0, -1.08), 0.24, m, hairy=0.012, lump=0)
+        ball((0.2 * d, -0.25, 1.06), (0.06, 0.04, 0.075), mat(DARK, 'smooth', rough=0.15), **BARE)
+        rope([(0.3 * d, -0.23, -0.82), (0.4 * d, -0.26, -0.88), (0.56 * d, -0.22, -0.8)], 0.03, ic, hairy=0.01, lump=0)
+        ball((0.36 * d, -0.2, 0.9), (0.09, 0.05, 0.065), mat('#cf6f55'), hairy=0.01, lump=0)
+    arc(0, 0.86, 0.16, -0.25, 0.09, ic, 0.026)
+    for z in (0.28, 0.02, -0.24): ball((0, -0.24, z), 0.065, mat(RED), hairy=0.01, lump=0)
+    ring((0, 0, 0.5), 0.36, 0.1, mat(FIR), hairy=0.02, lump=0.03); rope([(0.2, -0.3, 0.48), (0.42, -0.34, 0.3), (0.62, -0.3, 0.36)], 0.09, mat(FIR), hairy=0.02, lump=0.02)
+    front('gingerbread', 800, 900, 3.4, q, 0.1)
+
+
+def planet(q):
+    ball((0, 0, 0), 1.0, mat(FIR), hairy=0.022, lump=0.03)
+    for z, c in ((0.42, CREAM), (-0.05, RED), (-0.5, CREAM)): ring((0, 0, z), math.sqrt(1 - z * z) * 1.0, 0.055, mat(c), hairy=0.014, lump=0.01)
+    lathe((0, 0, 0.95), [(0, 0), (0.17, 0), (0.17, 0.16), (0, 0.18)], mat(GOLD, 'metal'), **BARE); ring((0, 0, 1.24), 0.11, 0.028, mat(GOLD, 'metal'), rot=(R(90), 0, 0), **BARE)
+    with group((0, 0, -0.02), (R(18), R(-14), 0)): ring((0, 0, 0), 1.62, 0.07, mat(GOLD), hairy=0.014, lump=0.01); ring((0, 0, 0), 1.42, 0.035, mat(CREAM), hairy=0.012, lump=0)
+    front('planet', 1000, 800, 3.7, q, 0.1)
+
+
+def coal(q):
+    rnd = random.Random(12)
+    for x, z, r in ((-0.62, -0.42, 0.62), (0.6, -0.45, 0.58), (0, -0.5, 0.6), (0.02, 0.32, 0.62)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(x, rnd.uniform(-0.25, 0.05), z), rotation=(rnd.random() * 3, rnd.random() * 3, 0))
+        o = bpy.context.object
+        for v in o.data.vertices: v.co *= rnd.uniform(0.84, 1.08)
+        b = o.modifiers.new('b', 'BEVEL'); b.width = 0.04; b.segments = 2; u = o.modifiers.new('u', 'SUBSURF'); u.subdivision_type = 'SIMPLE'; u.levels = u.render_levels = 2
+        done(o, mat('#2a2224'), hairy=0.016, lump=0.05, count=4000)
+    for x, z, r in ((0.05, 0.86, 0.36), (-0.75, 0.12, 0.22), (0.78, 0.06, 0.2)): ball((x, -0.1, z), (r * 1.3, r, r * 0.42), mat(SNOW), hairy=0.022, lump=0.05)
+    front('coal', 600, 600, 2.9, q, 0, 1.5)
+
+
+def cane(q):
+    """Two candy canes tied with a green bow."""
+    for d in (-1, 1):
+        with group((0.0, -0.12 * d, 0), (0, R(24 * d), 0)):
+            pts = [(0, 0, -1.25 + 0.16 * i) for i in range(13)] + [(-d * (0.42 - 0.42 * math.cos(a)), 0, 0.72 + 0.46 * math.sin(a)) for a in [R(20 * k) for k in range(1, 10)]] + [(-d * 0.84, 0, 0.5)]
+            for i in range(len(pts) - 1):
+                a, b = Vector(pts[i]), Vector(pts[i + 1])
+                rope([tuple(a), tuple((a + b) / 2), tuple(b)], 0.17, mat(RED if i % 2 else SNOW), hairy=0.014, lump=0)
+            ball(pts[0], 0.17, mat(SNOW), hairy=0.014, lump=0); ball(pts[-1], 0.17, mat(RED), hairy=0.014, lump=0)
+    for d in (-1, 1): rope([(0, -0.4, -0.28), (0.36 * d, -0.44, 0.0), (0.56 * d, -0.42, -0.26), (0.3 * d, -0.42, -0.46), (0, -0.4, -0.3)], 0.085, mat(FIR), hairy=0.016, lump=0)
+    ball((0, -0.46, -0.29), 0.14, mat(FIR), hairy=0.016, lump=0)
+    front('cane', 600, 600, 3.0, q, 0)
+
+
+def bell(q):
+    silver = mat('#cfd2d8', 'metal', rough=0.22)
+    with group((0, 0, 0), (0, R(-12), 0)):
+        lathe((0, 0, -0.9), [(0.0, 1.72), (0.3, 1.7), (0.56, 1.5), (0.66, 1.1), (0.72, 0.6), (0.9, 0.22), (1.12, 0.06), (1.12, 0), (1.0, 0.02), (0.6, 0.5), (0, 1.5)], silver, **BARE)
+        ring((0, 0, -0.82), 1.08, 0.055, silver, **BARE); ball((0, -0.1, -1.0), 0.2, mat(GOLD, 'metal'), **BARE)
+        ring((0, 0, -0.16), 0.75, 0.055, mat(RED), hairy=0.016, lump=0)
+        for d in (-1, 1):
+            rope([(0, -0.25, 0.9), (0.4 * d, -0.3, 1.2), (0.66 * d, -0.28, 0.94), (0.36 * d, -0.28, 0.72), (0, -0.25, 0.88)], 0.1, mat(RED), hairy=0.016, lump=0)
+            rope([(0, -0.3, 0.86), (0.2 * d, -0.5, 0.6), (0.34 * d, -0.62, 0.3)], 0.075, mat(RED), hairy=0.016, lump=0)
+        ball((0, -0.36, 0.9), 0.16, mat(RED), hairy=0.016, lump=0)
+    front('bell', 600, 600, 2.9, q, 0.05)
+
+
+def tinsel(q):
+    """A loop of tinsel with three baubles in it."""
+    g = mat(GOLD, 'metal', rough=0.3); ringpts = [(0.86 * math.cos(a), 0, 0.86 * math.sin(a)) for a in [math.tau * k / 40 for k in range(41)]]
+    needles(ringpts, g, 0.34, 46, 0.011); needles(ringpts, mat('#f3dfae', 'metal', rough=0.35), 0.24, 22, 0.011, 5)
+    for a, c in ((90, RED), (210, FIR), (330, CREAM)): ball((0.86 * math.cos(R(a)), -0.26, 0.86 * math.sin(R(a))), 0.22, mat(c), hairy=0.016, lump=0)
+    front('tinsel', 600, 600, 2.75, q, 0)
+
+
+def summit(q):
+    """A Kerala paper star with the light on: the top of the climb."""
+    for i in range(9):
+        a = i * math.tau / 9 + math.pi / 2; L = 2.2 if i % 1 == 0 else 1.6; base = 0.52; n = 4
+        d = Vector((math.cos(a), 0, math.sin(a))); side = Vector((-d.z, 0, d.x))
+        P = [d * 0.62 + side * base, d * 0.62 + Vector((0, -0.46, 0)), d * 0.62 - side * base, d * 0.62 + Vector((0, 0.46, 0))]; tip = d * L
+        for k in range(n):
+            me = bpy.data.meshes.new('cone'); me.from_pydata([P[k], P[(k + 1) % n], tip], [], [(0, 1, 2)]); me.update()
+            o = bpy.data.objects.new('cone', me); bpy.context.collection.objects.link(o); me.materials.append(mat('#ffb547' if k % 2 else '#ffd78a', 'glow', power=1.25 if k % 2 else 1.7))
+        rope([P[1], (P[1] + tip) / 2, tip], 0.022, mat(RED), hairy=0, lump=0)
+        ball(tuple(tip), 0.07, mat(RED), hairy=0.02, lump=0)
+    ball((0, -0.2, 0), (0.72, 0.5, 0.72), mat('#ffcf74', 'glow', power=1.6), **BARE)
+    with group((0, -0.74, 0)): star((0, 0, 0), 0.5, mat(RED))
+    front('summit', 1200, 1200, 5.0, q, 0)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
@@ -565,6 +765,7 @@ SCENES = {
     'cousin-a': lambda q: cousin(q, 'a'), 'cousin-b': lambda q: cousin(q, 'b'),
     'chimney': chimney, 'baubles': baubles, 'scroll': scroll, 'clock': clock, 'lantern': lantern, 'moon': moon, 'garland': garland, 'digits': digits, 'rocket': rocket, 'bottle': bottle,
     'tin': tin, 'lid': lid, 'seal': seal, 'slip': slip,
+    'climber': climber, 'treetop': treetop, 'house-a': house_a, 'house-b': house_b, 'church': church, 'cloud': cloud, 'parachute': parachute, 'gingerbread': gingerbread, 'planet': planet, 'summit': summit, 'coal': coal, 'cane': cane, 'bell': bell, 'tinsel': tinsel,
 }
 for name in [a for a in args if a != 'draft']:
     reset()

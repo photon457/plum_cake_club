@@ -1,97 +1,135 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#20386f">
-  <title>KrisKrill</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23ffc94d' d='M50 4l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 39l34-4z'/></svg>">
-  <link rel="stylesheet" href="/src/style.css">
-</head>
-<body>
-  <canvas id="sky" aria-hidden="true"></canvas>
 
-  <header id="hud" hidden>
-    <p id="height"></p>
-    <p id="place"></p>
-    <p id="round"></p>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Chrillion: the Christmas game where rare answers fly</title>
+  <meta name="description" content="Seven Christmas questions, 25 seconds each. The fewer people who would say your answer, the higher your star climbs. Play today’s climb, or race up to seven friends." />
+  <meta property="og:title" content="Chrillion" />
+  <meta property="og:description" content="Seven Christmas questions. The rarer your answer, the higher your star climbs." />
+  <meta property="og:image" content="/assets/chrillion/og-image.jpg" />
+  <meta name="theme-color" content="#4d060b" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="/assets/chrillion/climber.webp" type="image/webp" />
+  <link rel="stylesheet" href="/src/chrillion/chrillion.css" />
+</head>
+
+<body data-screen="start">
+  <canvas id="climb" aria-hidden="true"></canvas>
+
+  <header class="bar">
+    <a class="bar-name" href="/">Family Games</a>
+    <ol class="tally" id="tally" aria-label="This climb so far" hidden></ol>
+    <p class="altitude" id="altitude" hidden><b id="height">0 m</b></p>
+    <button class="sound" id="sound" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9z" fill="currentColor" /><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" /><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" /></svg></button>
   </header>
 
   <main>
-    <section id="start" class="tag">
-      <h1>KrisKrill</h1>
-      <p>Seven Christmas questions. Any right answer lifts your star, but the one nobody else thinks of lifts it furthest.</p>
+    <section id="start">
+      <h1>Chrillion</h1>
+      <p class="lead">Seven Christmas questions. Give an answer that’s true but that hardly anyone would think of, and your star flies.</p>
+      <p id="today" hidden></p>
       <div class="row">
-        <button id="play">Let the star go</button>
-        <button id="friends" class="plain" type="button" hidden>Play with friends</button>
+        <button id="play" type="button">Start today’s climb</button>
+        <button id="friends" class="outline" type="button">Climb with friends</button>
       </div>
-      <p id="notice" role="alert"></p>
+      <p class="small"><button id="free" class="link" type="button">Take a free climb</button><button id="rules" class="link" type="button">How scoring works</button></p>
+      <p id="records" class="soft"></p>
+      <p id="notice" class="warn" role="alert"></p>
     </section>
 
-    <section id="join" class="tag" hidden>
-      <h2>Play with friends</h2>
-      <p>Two to four players, the same seven questions at the same time.</p>
+    <section id="join" hidden>
+      <h2>Climb with friends</h2>
+      <p>The same questions at the same moment, each on your own phone or computer. If two of you give the same answer, you share its points.</p>
       <form id="joinForm">
         <label for="name">Your name</label>
-        <input id="name" maxlength="14" autocomplete="given-name" required>
+        <input id="name" maxlength="14" autocomplete="given-name" required />
         <label for="code">Room code, if a friend sent you one</label>
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z]{4}" title="Four letters">
+        <input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z]{4}" title="Four letters" />
         <div class="row">
           <button id="enter">Make a room</button>
-          <button id="back" class="plain" type="button">Back</button>
+          <button id="back" class="outline" type="button">Back</button>
         </div>
       </form>
-      <p id="refused" role="alert"></p>
+      <p id="refused" class="warn" role="alert"></p>
     </section>
 
-    <section id="lobby" class="tag" hidden>
-      <h2 id="roomCode"></h2>
+    <section id="lobby" hidden>
+      <h2>Room <span id="roomCode"></span></h2>
       <p id="lobbyHint" role="status"></p>
-      <ul id="players"></ul>
+      <ul id="players" class="people"></ul>
       <div class="row">
-        <button id="begin">Start the game</button>
-        <button id="invite" class="plain" type="button">Copy invite link</button>
-        <button id="leaveLobby" class="plain" type="button">Leave</button>
+        <button id="begin" type="button">Start the climb</button>
+        <button id="invite" type="button" class="outline">Copy invite link</button>
+        <button id="ringLobby" type="button" class="outline">Ring your bell</button>
       </div>
+      <p class="small"><button id="leaveLobby" class="link" type="button">Leave the room</button></p>
     </section>
 
-    <section id="ask" class="tag" hidden>
-      <div id="timer" aria-hidden="true"><i></i></div>
+    <section id="ask" hidden>
+      <div class="bulbs" id="bulbs" aria-hidden="true"></div>
+      <p id="count" class="sr-only" role="status"></p>
       <form id="form">
-        <label id="prompt" for="answer"></label>
-        <div class="row">
-          <input id="answer" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required>
-          <button id="send">Answer</button>
+        <label id="prompt" class="prompt" for="answer"></label>
+        <div class="line">
+          <input id="answer" maxlength="40" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" placeholder="One answer" required />
+          <button id="send">Send it up</button>
         </div>
       </form>
-      <div class="row under">
-        <p id="hint" role="status"></p>
-        <button id="skip" class="plain" type="button">Skip</button>
+      <p id="hint" role="status"></p>
+      <div class="tools">
+        <button id="lantern" class="lantern" type="button" aria-pressed="false"><img src="/assets/landing/lantern.webp" alt="" width="420" height="574" /><span id="lanternText">Light the lantern to double this answer. You get one for the whole climb.</span></button>
+        <button id="skip" class="link" type="button">Skip this one</button>
       </div>
     </section>
 
-    <section id="reveal" class="tag" hidden>
-      <div role="status">
-        <h2 id="verdict"></h2>
-        <p id="detail"></p>
+    <section id="reveal" hidden>
+      <div class="verdict" role="status">
+        <img id="emblem" alt="" />
+        <div>
+          <h2 id="rank"></h2>
+          <p id="said"></p>
+          <p id="gained" class="gained"></p>
+        </div>
       </div>
-      <ul id="scores" hidden></ul>
-      <p id="others" role="status"></p>
-      <button id="next"></button>
-    </section>
-
-    <section id="end" class="tag" hidden>
-      <h2 id="final"></h2>
-      <ol id="list"></ol>
+      <p id="note"></p>
+      <p id="why" class="soft"></p>
+      <ol id="scores" class="scores" hidden></ol>
+      <p id="others" class="soft" role="status"></p>
       <div class="row">
-        <button id="again">Play again</button>
-        <button id="copy" class="plain" type="button">Copy result</button>
-        <button id="save" class="plain" type="button">Save picture</button>
-        <button id="leaveEnd" class="plain" type="button" hidden>Leave</button>
+        <button id="next" type="button"></button>
+        <button id="ringReveal" type="button" class="outline" hidden>Ring your bell</button>
+      </div>
+    </section>
+
+    <section id="end" hidden>
+      <h2 id="final"></h2>
+      <p id="reached"></p>
+      <ol id="podium" class="scores" hidden></ol>
+      <ol id="list" class="answers"></ol>
+      <div class="row">
+        <button id="again" type="button">Climb again</button>
+        <button id="copy" class="outline" type="button">Copy result</button>
+        <button id="save" class="outline" type="button">Save picture</button>
       </div>
       <p id="copied" role="status"></p>
+      <p class="small"><button id="home" class="link" type="button">Back to the start</button></p>
     </section>
+    <noscript>This game needs JavaScript.</noscript>
   </main>
-  <script type="module" src="/src/main.ts"></script>
+
+  <p id="lost" class="lost" role="status" hidden>The connection dropped. Getting you back in.</p>
+  <dialog id="help" aria-labelledby="helpTitle">
+    <h2 id="helpTitle" tabindex="-1" autofocus>How scoring works</h2>
+    <p>Any true answer lifts you. How far depends on how many people in a hundred would say the same. Each point is 10 metres, and 700 points is a perfect climb to the Christmas Star.</p>
+    <ul id="ladder" class="ladder"></ul>
+    <p><b>The lantern.</b> Light it once in a climb, before you answer, and that answer counts double. If the answer doesn’t count, the lantern is gone all the same.</p>
+    <p><b>Three tries.</b> If an answer doesn’t count you can try again, up to three times, while the lights last.</p>
+    <p><b>Friends.</b> Give the same answer as someone else in the room and you split the points.</p>
+    <form method="dialog"><button>Got it</button></form>
+  </dialog>
+  <script type="module" src="/src/chrillion/main.ts"></script>
 </body>
+
 </html>

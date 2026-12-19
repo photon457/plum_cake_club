@@ -8,9 +8,9 @@ export interface Question {
   /** Our first guess at how rare each answer is. "a|b|c" are spellings of one answer; the first is shown. */
   answers: Record<Points, string[]>;
 }
-export interface Answer { name: string; points: Points }
+export interface Answer { name: string; points: number }
 /** What the player is told about an answer. `share` is the part of all players who gave it, 0..1. */
-export interface Verdict { valid: boolean; name: string; points: number; share?: number }
+export interface Verdict { valid: boolean; name: string; points: number; share?: number; /** A short remark from the judge. */ note?: string }
 
 export const TIERS: Points[] = [10, 25, 45, 70, 100];
 export const ROUNDS = 7;
@@ -187,12 +187,8 @@ export function match(question: Question, text: string): Answer | undefined {
   return best;
 }
 
-/** Points once enough people have played: the fewer who said it, the more it is worth. */
-export const pointsForShare = (share: number): Points =>
-  (share >= 0.2 ? 10 : share >= 0.1 ? 25 : share >= 0.04 ? 45 : share >= 0.015 ? 70 : 100);
-
-/** Seven questions. The same seed gives the same set, so everyone can share a daily one. */
-export function pick(seed: number): Question[] {
+/** Every question, shuffled. The same seed always gives the same order. */
+function shuffled(seed: number): Question[] {
   const deck = [...QUESTIONS];
   let state = seed >>> 0;
   const random = () => { // mulberry32
@@ -205,11 +201,22 @@ export function pick(seed: number): Question[] {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  return deck.slice(0, ROUNDS);
+  return deck;
 }
 
-/** 20261225 for Christmas Day: the player's own date. */
-export const dailySeed = (day = new Date()) => day.getFullYear() * 10000 + (day.getMonth() + 1) * 100 + day.getDate();
+/** Seven questions for a free climb or a party. */
+export const pick = (seed: number): Question[] => shuffled(seed).slice(0, ROUNDS);
+
+/** Today's climb, counted from 1 December 2026 on the player's own calendar. */
+export const climbNumber = (day = new Date()) =>
+  Math.round((Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - Date.UTC(2026, 10, 30)) / 86_400_000);
+
+/** The day's seven questions, the same for everyone. No question comes back until the whole bank has been used. */
+export function daily(climb: number): Question[] {
+  const days = Math.floor(QUESTIONS.length / ROUNDS);
+  const [cycle, day] = [Math.floor(climb / days), ((climb % days) + days) % days];
+  return shuffled(cycle * 7919 + 2026).slice(day * ROUNDS, (day + 1) * ROUNDS);
+}
 
 /** What is wrong with a question; empty when it is fit to play. */
 export function faults(question: Question): string[] {

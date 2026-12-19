@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { QUESTIONS, ROUNDS, TIERS, faults, match, normalise, pick, pointsForShare } from '../../shared/questions';
+import { QUESTIONS, ROUNDS, climbNumber, daily, faults, match, normalise, pick } from '../../../shared/chrillion/questions';
+import { gain, pointsForShare, rankOf, shareForPoints } from '../../../shared/chrillion/ranks';
 
 const ask = (id: string, text: string) => match(QUESTIONS.find((q) => q.id === id)!, text);
 
@@ -27,9 +28,24 @@ test('wrong and empty answers do not count', () => {
   for (const text of ['', '  ', '!!!', 'the', 'toaster']) expect(ask('reindeer', text)).toBeUndefined();
 });
 
-test('rarer answers are worth more', () => {
-  const points = [0.5, 0.15, 0.05, 0.02, 0.001].map(pointsForShare);
-  expect(points).toEqual(TIERS);
+test('rarer answers are worth more, and points and shares agree', () => {
+  expect([0.5, 0.3, 0.13, 0.06, 0.025, 0.004, 0.0001].map(pointsForShare)).toEqual([10, 10, 25, 45, 70, 100, 100]);
+  for (let points = 10; points <= 100; points += 5) expect(pointsForShare(shareForPoints(points))).toBe(points);
+  expect([0, 10, 24, 25, 45, 70, 89, 90, 100].map((p) => rankOf(p).id)).toEqual(['coal', 'tinsel', 'tinsel', 'cane', 'bell', 'sleigh', 'sleigh', 'chrillion', 'chrillion']);
+});
+
+test('friends share, and the lantern doubles', () => {
+  expect([gain(100), gain(100, 2), gain(100, 1, true), gain(25, 2, true), gain(10, 3)]).toEqual([100, 50, 200, 30, 5]);
+});
+
+test('the daily climb is the same all day, counts up, and repeats nothing for a week', () => {
+  expect(climbNumber(new Date(2026, 11, 1, 0, 5))).toBe(1);
+  expect(climbNumber(new Date(2026, 11, 25, 23, 59))).toBe(25);
+  expect(climbNumber(new Date(2027, 0, 1))).toBe(32);
+  expect(daily(25)).toEqual(daily(25));
+  const days = Math.floor(QUESTIONS.length / ROUNDS);
+  const week = Array.from({ length: days }, (_, i) => daily(days * 3 + i)).flat().map((q) => q.id);
+  expect(new Set(week).size).toBe(days * ROUNDS);
 });
 
 test('a seed always gives the same seven different questions', () => {

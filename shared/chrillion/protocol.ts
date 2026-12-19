@@ -1,7 +1,7 @@
-// WebSocket messages for playing together. The relay reads only `join`; everything else goes guest -> host or host -> guests.
+// WebSocket messages for climbing together. The relay reads only `join`; everything else goes guest -> host or host -> guests.
 import type { Verdict } from './questions';
 
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
 export const MAX_MESSAGE = 4096; // characters
 export const ROOM_CODE = /^[A-HJ-NP-Z]{4}$/;
 
@@ -15,14 +15,29 @@ export type RelayMessage =
   | { type: 'left'; id: string }                  // to the host
   | { type: 'closed' };                           // to the guests: the host has gone
 
+/** How one question went for one player. */
+export interface Result {
+  name: string;
+  /** What the answer itself is worth, which sets its rank. */
+  points: number;
+  /** What the player climbed for it. */
+  gained: number;
+  lantern: boolean;
+  /** How many players gave this answer, this one included. */
+  same: number;
+  share?: number;
+  note?: string;
+}
 export interface Player {
   id: string;
   name: string;
   points: number;
   /** Has finished this question, or arrived too late for it. */
   done: boolean;
-  /** This question's answer, shown only once everyone is done. */
-  last?: Verdict | null;
+  /** Has not lit the lantern yet in this climb. */
+  lantern: boolean;
+  /** This question's result, shown only once everyone is done. Null: no answer that counts. */
+  last?: Result | null;
 }
 /** Host -> guests, after every change. */
 export interface PartyState {
@@ -36,4 +51,8 @@ export interface PartyState {
   players: Player[]; // the host is first
 }
 /** Guest -> host. */
-export interface DoneMessage { type: 'done'; game: number; round: number; verdict: Verdict | null }
+export interface DoneMessage { type: 'done'; game: number; round: number; verdict: Verdict | null; lantern: boolean }
+/** Guest -> host, after a lost connection: "I was this player". */
+export interface BackMessage { type: 'back'; was: string }
+/** Guest -> host, and then host -> guests with the player's id: someone rang their bell. */
+export interface RingMessage { type: 'ring'; id?: string }

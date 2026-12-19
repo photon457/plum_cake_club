@@ -7,11 +7,12 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { fileURLToPath } from 'node:url';
-import { MODEL } from '../lambda/answer';
 
+/** A SecureString that Resolution Roulette uses too. See README.md for how to set it. */
+const KEY = '/family-games/openrouter-key';
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-class KrisKrillStack extends Stack {
+class ChrillionStack extends Stack {
   constructor(scope: App, id: string, props: StackProps) {
     super(scope, id, props);
 
@@ -23,28 +24,20 @@ class KrisKrillStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    const lambda = (name: string) => new NodejsFunction(this, name, {
+    const lambda = (name: string, environment: Record<string, string> = {}) => new NodejsFunction(this, name, {
       entry: path(`../lambda/${name}.ts`),
       projectRoot: path('..'),
       depsLockFilePath: path('../package-lock.json'),
       runtime: Runtime.NODEJS_22_X,
       memorySize: 1024, // more memory also means more CPU, so faster starts
       timeout: Duration.seconds(10),
-      environment: { TABLE: table.tableName },
+      environment: { TABLE: table.tableName, ...environment },
       bundling: { externalModules: [] },
     });
-    const [answer, relay] = [lambda('answer'), lambda('relay')];
+    const [answer, relay] = [lambda('answer', { KEY_PARAMETER: KEY }), lambda('relay')];
     table.grantReadWriteData(answer);
     table.grantReadWriteData(relay);
-    const model = MODEL.replace(/^global\./, '');
-    answer.addToRolePolicy(new PolicyStatement({
-      actions: ['bedrock:InvokeModel'],
-      resources: [
-        `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/${MODEL}`,
-        `arn:aws:bedrock:${this.region}::foundation-model/${model}`,
-        `arn:aws:bedrock:::foundation-model/${model}`,
-      ],
-    }));
+    answer.addToRolePolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter${KEY}`] }));
 
     // The browser allows any origin because no cookies or keys are involved.
     const api = new HttpApi(this, 'Api', {
@@ -61,11 +54,12 @@ class KrisKrillStack extends Stack {
       defaultRouteOptions: integration('Message'),
     });
     sockets.grantManageConnections(relay);
-    const stage = new WebSocketStage(this, 'Live', { webSocketApi: sockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 50, burstLimit: 100 } });
+    const stage = new WebSocketStage(this, 'Live', { webSocketApi: sockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 100, burstLimit: 200 } });
 
     new CfnOutput(this, 'WsUrl', { value: stage.url });
     new CfnOutput(this, 'ApiUrl', { value: api.apiEndpoint });
   }
 }
 
-new KrisKrillStack(new App(), 'KrisKrill', { env: { region: 'ap-southeast-2' } });
+// Deployed under the game's first name. Changing it would make a second backend at new addresses, so it stays.
+new ChrillionStack(new App(), 'KrisKrill', { env: { region: 'ap-southeast-2' } });

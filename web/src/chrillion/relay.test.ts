@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { memoryRelay } from '../scripts/memory-relay';
+import { memoryRelay } from '../../../shared/chrillion/relay';
 
 let relay: ReturnType<typeof memoryRelay>;
 let inbox: Record<string, Record<string, unknown>[]>;
@@ -28,8 +28,9 @@ test('wrong codes and full rooms are refused', async () => {
   await send('x', { type: 'join', room: 'ZZZZ', name: 'x' });
   await send('x', { type: 'join', room: { $ne: 1 }, name: 'x' });
   expect(take('x').map((m) => m.type)).toEqual(['refused', 'refused']);
-  await party('b', 'c', 'd', 'e');
-  expect(take('e')[0].type).toBe('refused');
+  await party('b', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
+  expect(take('h')[0].type).toBe('joined');
+  expect(take('i')[0].type).toBe('refused');
 });
 
 test('guests reach only the host, the host reaches every guest, and nobody can fake who they are', async () => {

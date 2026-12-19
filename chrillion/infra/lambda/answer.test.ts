@@ -1,19 +1,20 @@
-import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
+import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { QUESTIONS } from '../../shared/questions';
-import { LIVE_FROM, handler, parseVerdict, score } from './answer';
+import { handler } from './answer';
 
-const reindeer = QUESTIONS.find((q) => q.id === 'reindeer')!;
 const post = async (body: unknown) => {
-  const { statusCode, body: text } = await handler({ body: JSON.stringify(body) });
+  const { statusCode, body: text } = await handler({ body: typeof body === 'string' ? body : JSON.stringify(body) });
   return { statusCode, ...JSON.parse(text) };
 };
 
-// A table and a Claude that live in memory.
+// A table, a key and an OpenRouter that live in memory.
 const rows = new Map<string, any>();
-let reply = '';
-const claude = vi.spyOn(BedrockRuntimeClient.prototype, 'send').mockImplementation(async () => ({ output: { message: { content: [{ text: reply }] } } }) as never);
+let key = '';
+vi.spyOn(SSMClient.prototype, 'send').mockImplementation(async () => {
+  if (!key) throw Object.assign(new Error(), { name: 'ParameterNotFound' });
+  return { Parameter: { Value: key } } as never;
+});
 vi.spyOn(DynamoDBDocumentClient.prototype, 'send').mockImplementation(async ({ constructor, input }: any) => {
   const { pk, sk } = input.Key ?? input.Item;
   const id = `${pk}|${sk}`;
@@ -22,46 +23,21 @@ vi.spyOn(DynamoDBDocumentClient.prototype, 'send').mockImplementation(async ({ c
   rows.set(id, { plays: (rows.get(id)?.plays ?? 0) + 1 });
   return { Attributes: rows.get(id) } as any;
 });
-beforeEach(() => { rows.clear(); claude.mockClear(); });
+const ai = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ choices: [{ message: { content: '{"valid": true, "name": "Clarice", "said": 0.3, "note": "She is sweet on Rudolph."}' } }] }));
+beforeEach(() => { rows.clear(); ai.mockClear(); });
 
-test('bad requests are refused before any AWS call', async () => {
-  for (const body of [null, {}, { question: 'nope', answer: 'x' }, { question: 'reindeer', answer: '<>' }, { question: 'reindeer', answer: 'a'.repeat(41) }, { question: 'reindeer', answer: 5 }]) {
-    expect((await post(body)).statusCode).toBe(400);
-  }
-  expect((await handler({ body: 'not json' })).statusCode).toBe(400);
-  expect(rows.size).toBe(0);
-  expect(claude).not.toHaveBeenCalled();
-});
-
-test('a listed answer is counted without asking Claude', async () => {
+test('without a key the list still counts, and the key is picked up as soon as it is there', async () => {
   expect(await post({ question: 'reindeer', answer: 'rudolf' })).toEqual({ statusCode: 200, valid: true, name: 'Rudolph', points: 10 });
-  expect(claude).not.toHaveBeenCalled();
-  expect(rows.get('COUNT#reindeer|A#rudolph').plays).toBe(1);
-  expect(rows.get('COUNT#reindeer|ALL').plays).toBe(1);
+  expect((await post({ question: 'reindeer', answer: 'clarice' })).statusCode).toBe(503);
+  key = 'test-key';
+  expect(await post({ question: 'reindeer', answer: 'clarice' })).toEqual({ statusCode: 200, valid: true, name: 'Clarice', points: 100, note: 'She is sweet on Rudolph.' });
+  await post({ question: 'reindeer', answer: 'Clarice' });
+  expect(ai).toHaveBeenCalledTimes(1);
+  expect(rows.get('COUNT#reindeer|A#clarice').plays).toBe(2);
+  expect(rows.get('RULED#reindeer|clarice').ttl).toBeGreaterThan(Date.now() / 1000);
 });
 
-test('Claude judges an unlisted answer once, right or wrong', async () => {
-  reply = '```json\n{"valid": true, "name": "Clarice", "rarity": "rare"}\n```';
-  for (let i = 0; i < 2; i++) expect(await post({ question: 'reindeer', answer: 'clarice' })).toMatchObject({ valid: true, name: 'Clarice', points: 70 });
-  reply = '{"valid": false}';
-  for (let i = 0; i < 2; i++) expect(await post({ question: 'reindeer', answer: 'toaster' })).toMatchObject({ valid: false, points: 0 });
-  expect(claude).toHaveBeenCalledTimes(2);
-  expect(rows.get('COUNT#reindeer|ALL').plays).toBe(2); // the wrong ones are not counted
-});
-
-test('a garbled verdict is an error, and is not remembered', async () => {
-  for (reply of ['yes!', '{"valid": "true", "name": "X", "rarity": "rare"}', '{"valid": true, "name": "X", "rarity": "constructor"}']) {
-    expect((await post({ question: 'reindeer', answer: 'clarice' })).statusCode).toBe(502);
-  }
+test('bad requests are refused before anything is read', async () => {
+  for (const body of ['not json', null, {}, { question: 'nope', answer: 'x' }]) expect((await post(body)).statusCode).toBe(400);
   expect(rows.size).toBe(0);
-});
-
-test('a misspelling Claude recognises joins the listed answer', () => {
-  expect(parseVerdict(reindeer, '{"valid": true, "name": "Rudolph", "rarity": "unique"}')).toEqual({ name: 'Rudolph', points: 10 });
-});
-
-test('real shares replace our guess once enough people have played', () => {
-  expect(score(10, 1, LIVE_FROM - 1)).toEqual({ points: 10 });
-  expect(score(10, 1, LIVE_FROM)).toEqual({ points: 100, share: 0.01 });
-  expect(score(100, 50, LIVE_FROM)).toEqual({ points: 10, share: 0.5 });
 });

@@ -136,7 +136,7 @@ A phone game for 3 to 8 people at `/roulette/`. Unlike Don't Wake Appachan, the 
 
 **Turning it on:** `cdk deploy` prints `RouletteWsUrl`; set it as `VITE_ROULETTE_WS_URL` in Amplify. For AI prophecies, store the OpenRouter key as a SecureString in Parameter Store, in the stack's region, named `/family-games/openrouter-key`. Never put it in a `VITE_` variable: those are public. Without a key the game uses its own prophecies.
 
-## 12. KrisKrill
-A Christmas quiz at `/kriskrill/`, for one person or up to four. It keeps its own folder, `kriskrill/`, with its own README, backend (`kriskrill/infra`) and settings. `web/tools/kriskrill.ts` puts it on this site: `npm run dev` serves it from the same port, and `npm run build` writes it to `web/dist/kriskrill`.
+## 12. Chrillion
+A Christmas game at `/chrillion/`, for one person or up to eight: the rarer a true answer, the higher your star climbs. The page is in `web/src/chrillion`, the shared rules, judge and rooms in `shared/chrillion`, and its own AWS stack in `chrillion/infra`. [chrillion/README.md](chrillion/README.md) covers scoring, the judge and deploying.
 
-Its live server addresses are in `kriskrill/web/.env.production`. To play with friends while developing, put a `VITE_WS_URL` in `kriskrill/web/.env.local`.
+An AI on OpenRouter judges answers that are not on a question's list. The key is the one Resolution Roulette uses (§11). The stack is still called `KrisKrill`, the game's first name, so that its live addresses in `web/.env.production` do not change.

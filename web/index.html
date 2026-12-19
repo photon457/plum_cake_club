@@ -3,98 +3,154 @@
 
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Don't Wake Appachan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>%SITE_NAME%: Christmas and New Year games for your family</title>
+  <meta name="description" content="Free Christmas and New Year games to play with family in other cities. One link, everyone joins from their own device." />
+  <meta name="theme-color" content="#14070C" />
+  <link rel="icon" type="image/svg+xml" href="/assets/landing/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="%SITE_NAME%" />
+  <meta property="og:title" content="%SITE_NAME%: Christmas and New Year games for your family" />
+  <meta property="og:description" content="Free games for the whole family, wherever they are. Send a link and play together." />
+  <meta property="og:image" content="/assets/landing/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="%SITE_NAME%: Christmas and New Year games for your family" />
+  <meta name="twitter:description" content="Free games for the whole family, wherever they are. Send a link and play together." />
+  <meta name="twitter:image" content="/assets/landing/og-image.png" />
+  <link rel="preload" as="image" href="/assets/landing/santa-sleigh.webp" type="image/webp" />
+  <script>
+    // Decides before first paint whether the scroll story plays (add ?motion=off to see the plain page); without it (or without JS) the page is a normal stacked page.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]motion=off/.test(location.search)) document.documentElement.classList.add('js-motion');
+  </script>
 </head>
 
 <body>
-  <canvas id="game"></canvas>
-  <div id="hud" hidden>
-    <p class="top"><strong id="clock"></strong> · <span id="goal"></span></p>
-    <div class="meter"><span>Your noise</span><i><b id="noise"></b></i></div>
-    <div class="meter" id="row-appachan"><span>Appachan <em id="state-appachan"></em></span><i><b class="wake"
-          id="wake-appachan"></b></i></div>
-    <div class="meter" id="row-ammachi"><span>Ammachi <em id="state-ammachi"></em></span><i><b class="wake"
-          id="wake-ammachi"></b></i></div>
-    <div class="meter" id="row-uncle"><span>Uncle <em id="state-uncle"></em></span><i><b class="wake"
-          id="wake-uncle"></b></i></div>
-    <div class="meter" id="row-aunty"><span>Aunty <em id="state-aunty"></em></span><i><b class="wake"
-          id="wake-aunty"></b></i></div>
-    <div class="meter" id="row-kuttan"><span>Kuttan <em id="state-kuttan"></em></span><i><b class="wake"
-          id="wake-kuttan"></b></i></div>
-    <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
-    <p id="cousins"></p>
-    <p id="items"></p>
-    <p>Mouse look · WASD move · Shift sneak · E use / hide / take · F throw chappal (<span id="chappals"></span>)<br />L lamp on/off · V /
-      wheel zoom · Q R turn · M mute · N noise · Esc frees mouse<br />Hiding with someone close: stay silent, or snore softly (a steady hum) to send them back to bed.</p>
-  </div>
-  <canvas id="map"></canvas>
-  <div id="mouse-hint" hidden>Click to look around with the mouse</div>
-  <div id="bottom">
-    <div id="subtitle"></div>
-    <div id="toast"></div>
-    <div id="prompt"></div>
-  </div>
-  <div id="overlay">
-    <h1 id="title">Don't Wake Appachan</h1>
-      <p id="message">It is Christmas Eve and you are outside Appachan and Ammachi's old tharavadu with a candle. The
-        plum cake is upstairs. Sneak in, take it, and bring it back to the gate before the rooster crows. Your
-        microphone is your noise meter. Only a spoken excuse, if you are caught, may leave this laptop to be judged.
-        Headphones are best.</p>
-      <div id="diary" hidden>
-        <h2>Appachan's Diary</h2>
-        <p id="diary-text"></p>
-        <button id="read-diary">Read it aloud</button>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="nav" id="nav">
+    <a class="nav__brand" href="/" aria-label="%SITE_NAME%, home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="12,1.5 14.9,8.6 22.5,9.2 16.7,14.2 18.5,21.6 12,17.6 5.5,21.6 7.3,14.2 1.5,9.2 9.1,8.6" fill="currentColor" /></svg>
+      <span data-site-name>%SITE_NAME%</span>
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <a href="#shelf">Games</a>
+      <a href="#how">How it works</a>
+      <a href="#join">Join a room</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="stage" id="stage" aria-labelledby="hero-title">
+      <div class="stage__view" id="view">
+        <div class="pan" id="pan">
+          <div class="world" id="world">
+            <div class="layer layer--sky" data-speed="0"><div class="stars" id="stars" aria-hidden="true"></div></div>
+            <div class="layer" data-speed="0.05">
+              <img class="moon" src="/assets/landing/moon.webp" width="400" height="400" alt="" />
+              <img class="paper-star" id="paper-star" src="/assets/landing/paper-star.webp" width="400" height="520" alt="" />
+            </div>
+            <div class="layer layer--drift layer--far" data-speed="0.15" id="clouds">
+              <img class="clouds clouds--1" src="/assets/landing/clouds-1.webp" width="1600" height="400" alt="" />
+              <img class="clouds clouds--2" src="/assets/landing/clouds-2.webp" width="1600" height="400" alt="" />
+            </div>
+            <div class="layer layer--drift layer--far" data-speed="0.3">
+              <img class="hills" src="/assets/landing/hills-far.svg" width="1600" height="500" alt="" />
+              <img class="church" src="/assets/landing/church.svg" width="420" height="460" alt="" />
+            </div>
+            <div class="layer layer--drift" data-speed="0.5">
+              <img class="houses" src="/assets/landing/houses.svg" width="1600" height="280" alt="" />
+              <img class="palms-mid" src="/assets/landing/palms-mid.svg" width="1600" height="520" alt="" />
+            </div>
+            <div class="layer layer--drift" data-speed="0.7">
+              <img class="water" src="/assets/landing/backwater.svg" width="1600" height="420" alt="" />
+              <img class="boat" src="/assets/landing/boat.svg" width="520" height="210" alt="" />
+            </div>
+            <div class="house" id="house">
+              <img src="/assets/landing/window-glow.svg" class="house__glow" width="800" height="800" alt="" />
+              <img src="/assets/landing/house-exterior.webp" class="house__img" width="560" height="620" alt="Appachan's house at night with one big lit window." />
+            </div>
+            <div class="layer layer--drift layer--near" data-speed="1.1" id="near">
+              <img class="palms-near" src="/assets/landing/palms-near.svg" width="1600" height="900" alt="" />
+            </div>
+            <svg class="route" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path id="route" fill="none" d="" /></svg>
+            <div class="sleigh" id="sleigh" aria-hidden="true">
+              <img class="sleigh__trail" src="/assets/landing/sleigh-trail.svg" width="600" height="80" alt="" />
+              <div class="sleigh__bob"><img class="sleigh__img" src="/assets/landing/santa-sleigh.webp" width="900" height="500" alt="" /></div>
+            </div>
+          </div>
+        </div>
+        <div class="flood" id="flood" aria-hidden="true"></div>
+        <div class="interior" id="interior">
+          <div class="interior__box">
+            <img class="interior__bg" src="/assets/landing/interior-bg.webp" width="1920" height="1080" alt="" loading="lazy" />
+            <img class="interior__tree" src="/assets/landing/tree.webp" width="500" height="800" alt="" loading="lazy" />
+            <div class="interior__table"></div>
+            <img class="interior__chair" src="/assets/landing/rocking-chair-appachan.webp" width="600" height="700" alt="" loading="lazy" />
+            <img class="interior__cake" src="/assets/landing/plum-cake-dome.webp" width="500" height="500" alt="" loading="lazy" />
+          </div>
+          <p class="interior__caption">Appachan is fast asleep. The plum cake is right there.<small>Appachan means grandfather in Malayalam.</small></p>
+        </div>
+
+        <div class="hero" id="hero-copy">
+          <h1 id="hero-title">Christmas and New Year games for your whole family, wherever they are.</h1>
+          <div class="hero__actions">
+            <a class="btn btn--gold" id="see-games" href="#shelf">See the games</a>
+            <a class="link-quiet" id="skip-flight" href="#shelf">Skip the flight</a>
+          </div>
+        </div>
+        <div class="cue" id="cue" aria-hidden="true"><span>Scroll</span><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
       </div>
-      <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
-      <section id="look-panel"><h2>Your character</h2><div id="look"></div></section>
-      <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
-      <label id="night-row">Night
-        <select id="difficulty">
-          <option value="easy">Easy: only the grandparents</option>
-          <option value="normal" selected>Normal: the whole family</option>
-        </select>
-      </label>
-      <label>Graphics
-        <select id="quality">
-          <option value="low">Low: older laptops</option>
-          <option value="medium" selected>Medium</option>
-          <option value="high">High: sharper candle shadows</option>
-        </select>
-      </label>
-      <button id="useMic" disabled>Play with microphone</button>
-      <button id="useKeys" disabled>Play without microphone</button>
-      <div id="friends" hidden>
-        <p>Up to four cousins can sneak in together, each on their own laptop.</p>
-        <button id="host">Host a game</button>
-        or <input id="code" maxlength="4" size="6" autocomplete="off" placeholder="Code" aria-label="Room code" /> <button id="join">Join</button>
+      <div class="beats" id="beats">
+        <p class="beat">Cousins in Kochi.</p>
+        <p class="beat">Aunties in Dubai.</p>
+        <p class="beat">One room, one link.</p>
       </div>
-      <p id="room" role="status"></p>
-  </div>
-  <div id="film" hidden>
-    <div class="bar"></div>
-    <div id="film-text"><p id="film-caption"></p><p id="film-small"></p></div>
-    <div class="bar bottom"></div>
-    <div id="film-diary" hidden><h2>Appachan's Diary</h2><p id="film-diary-text"></p></div>
-    <button id="film-skip">Skip ▸</button>
-  </div>
-  <div id="excuse" hidden>
-    <h2>Ammachi: “Enthaa ivide?”</h2>
-    <p>What are you doing here? <strong id="excuse-timer"></strong></p>
-    <p id="excuse-hint"></p>
-    <div id="excuse-answers">
-      <input id="excuse-text" maxlength="120" autocomplete="off" placeholder="Ammachi, I was only…" />
-      <button id="excuse-send">Say it</button>
-      <div>
-        <button data-excuse="I came to drink water">“Water”</button>
-        <button data-excuse="I need the bathroom">“Bathroom”</button>
-        <button data-excuse="I wanted to see the Christmas star">“The star”</button>
-        <button data-excuse="I was looking for the cake">“The cake”</button>
+    </section>
+
+    <section class="shelf" id="shelf" aria-labelledby="shelf-title">
+      <div class="shelf__head">
+        <h2 id="shelf-title" tabindex="-1">Pick a game, send the link</h2>
+        <p>Everyone joins from their own screen. No installs.</p>
+        <div class="tabs" role="tablist" aria-label="Filter games">
+          <button role="tab" id="tab-all" aria-selected="true" aria-controls="gifts" data-filter="all">All</button>
+          <button role="tab" id="tab-christmas" aria-selected="false" aria-controls="gifts" data-filter="christmas" tabindex="-1">Christmas</button>
+          <button role="tab" id="tab-newyear" aria-selected="false" aria-controls="gifts" data-filter="newyear" tabindex="-1">New Year</button>
+        </div>
       </div>
-    </div>
-    <p id="excuse-reply"></p>
-  </div>
-  <script type="module" src="/src/main.ts"></script>
+      <div class="shelf__rows" id="gifts" role="tabpanel" aria-labelledby="tab-all"></div>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="how__steps">
+        <li><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="8" y="14" width="32" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.5" /><path d="M8 22h32M24 14v26" stroke="currentColor" stroke-width="2.5" /><path d="M24 14c-6-9-14-2-8 0M24 14c6-9 14-2 8 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg><h3>Make a room</h3><p>Open the game and press host. You get a four-letter code.</p></li>
+        <li><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><circle cx="14" cy="26" r="6" fill="none" stroke="currentColor" stroke-width="2.5" /><circle cx="34" cy="14" r="6" fill="none" stroke="currentColor" stroke-width="2.5" /><circle cx="34" cy="38" r="6" fill="none" stroke="currentColor" stroke-width="2.5" /><path d="M19.5 23l9-6M19.5 29l9 6" stroke="currentColor" stroke-width="2.5" /></svg><h3>Share the code with your family</h3><p>Send it on WhatsApp, or read it out over a call.</p></li>
+        <li><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="6" y="10" width="36" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2.5" /><path d="M2 40h44" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg><h3>Everyone plays on their own screen</h3><p>Each person opens the link in their own browser. Nothing to install.</p></li>
+      </ol>
+      <p class="how__privacy">We only use your microphone to measure how loud you are. A short spoken excuse leaves your device only if you get caught, so it can be judged.</p>
+    </section>
+
+    <section class="join" id="join" aria-labelledby="join-title">
+      <h2 id="join-title">Got a room code?</h2>
+      <form class="join__form" id="join-form" novalidate>
+        <label for="room-code">Room code</label>
+        <div class="join__row">
+          <input id="room-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="ABCD" aria-describedby="join-error join-hint" />
+          <button class="btn btn--gold" type="submit">Join room</button>
+        </div>
+        <p class="join__hint" id="join-hint">Four letters, like KMRT.</p>
+        <p class="join__error" id="join-error" role="alert"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="footer__name"><span data-site-name>%SITE_NAME%</span></p>
+    <p>Built for AWS Winter Hacks. Made in Kerala.</p>
+    <p class="footer__links"><a id="link-github" href="#">GitHub</a><a id="link-demo" href="#" hidden>Demo video</a></p>
+  </footer>
+  <script type="module" src="/src/landing/main.ts"></script>
 </body>
 
 </html>

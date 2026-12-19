@@ -9,6 +9,7 @@ import { Party } from './party';
 import { codeFor } from '../../../shared/codes';
 import { isElsewhere, sentHere } from '../join';
 import { type Incoming, type Room, hasRooms, openRoom } from './room';
+import { createVisit } from './santa';
 import { createSound } from './sound';
 
 const SECONDS = 25;
@@ -22,6 +23,13 @@ const skip = $<HTMLButtonElement>('skip');
 const lantern = $<HTMLButtonElement>('lantern');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createSound();
+const visit = createVisit($<HTMLCanvasElement>('visit'), $('greeting'), {
+  fly() { sound.quieten(true); sound.sleigh(5); },
+  land: sound.land,
+  greet: sound.merry,
+  leave() { sound.sleigh(2.6); },
+  gone() { sound.quieten(screen === 'ask'); },
+});
 
 type Screen = 'start' | 'join' | 'lobby' | 'ask' | 'reveal' | 'end';
 const SCREENS: Screen[] = ['start', 'join', 'lobby', 'ask', 'reveal', 'end'];
@@ -55,6 +63,7 @@ const rankIcon = (id: string) => Object.assign(new Image(), { src: emblem(id), a
 
 function show(next: Screen) {
   screen = next;
+  visit.stop();
   document.body.dataset.screen = next;
   for (const other of SCREENS) $(other).hidden = other !== next;
   const climbing = ['ask', 'reveal', 'end'].includes(next);
@@ -84,7 +93,7 @@ function startClimb(today: boolean) {
   results = saved?.results ?? [];
   lanternLeft = saved?.lantern ?? true;
   height = 0;
-  if (saved?.finished) { round = ROUNDS - 1; return finish(); }
+  if (saved?.finished) { round = ROUNDS - 1; return finish(false); }
   ask(results.length);
 }
 
@@ -217,7 +226,8 @@ function couldHave() {
   return rare.length ? `“${rare[(round * 7 + climb) % rare.length]}” was worth a Chrillion.` : '';
 }
 
-function finish() {
+/** `live`: the climb has just ended, so Santa comes by. Looking at an old result is quiet. */
+function finish(live = true) {
   const top = heightOf(results);
   const { record, diary } = room ? { record: false, diary: readDiary() } : climb && diaryHas(climb) ? { record: false, diary: readDiary() } : addClimb(results, climb);
   if (room) addClimb(results, 0);
@@ -239,6 +249,13 @@ function finish() {
   drawTally();
   sound.finish(top);
   $('again').focus({ preventScroll: true });
+  if (live) visit.start(...greeting(top));
+}
+/** What Santa says: who to, and something about the climb. */
+function greeting(top: number): [string, string] {
+  const names = state?.players.map((p) => p.name) ?? [];
+  const to = !names.length ? '' : names.length > 3 ? ', everyone' : `, ${listed.format(names)}`;
+  return [`Merry Christmas${to}!`, top >= 7000 ? 'Even my reindeer don’t go that high.' : top >= 2200 ? 'I saw you fly past my sleigh.' : 'Save me a slice of plum cake.'];
 }
 /** Today's climb goes into the records once, however often its result is opened. */
 const diaryHas = (number: number) => readDiary().last === number;
@@ -454,7 +471,7 @@ async function save() {
   const card = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 });
   const c = card.getContext('2d')!;
   const top = heightOf(results);
-  drawClimb(c, { w: 1080, h: 1350, x: 540, y: 520, reach: 480, height: top, time: 8, still: false, rising: 0, climbers: [{ name: '', height: top, colour: WOOL[0], hop: 0 }], ruler: false, lantern: false });
+  drawClimb(c, { w: 1080, h: 1350, x: 540, y: 520, reach: 480, height: top, time: 8, still: false, rising: 0, climbers: [{ name: '', height: top, colour: WOOL[0], hop: 0 }], santa: true, ruler: false, lantern: false });
   const shade = c.createLinearGradient(0, 700, 0, 1350);
   shade.addColorStop(0, '#2a040800'); shade.addColorStop(0.45, '#2a0408e0'); shade.addColorStop(1, '#2a0408');
   c.fillStyle = shade; c.fillRect(0, 700, 1080, 650);
@@ -512,7 +529,7 @@ $('save').onclick = () => void save();
 const drawSound = () => $('sound').setAttribute('aria-pressed', String(sound.on));
 $('sound').onclick = () => { sound.toggle(); drawSound(); };
 drawSound();
-addEventListener('pointerdown', () => sound.wake());
+addEventListener('pointerdown', () => { sound.wake(); visit.hurry(); });
 addEventListener('keydown', () => sound.wake());
 
 $('ladder').append(...[...RANKS].reverse().map((rank, i, all) => {
@@ -564,7 +581,8 @@ function frame(now: number) {
   const w = canvas.width / ratio, h = canvas.height / ratio, want = place(w, h);
   at = at.x && !still.matches ? { x: at.x + (want.x - at.x) * ease * 2, y: at.y + (want.y - at.y) * ease * 2, reach: want.reach } : want;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  drawClimb(ctx, { w, h, ...at, height, time: now / 1000, still: still.matches, rising: Math.max(0, rest), climbers, ruler: screen !== 'join' && screen !== 'lobby' && !(screen === 'end' && h > w), lantern: lanternLit && screen === 'ask' });
+  drawClimb(ctx, { w, h, ...at, height, time: now / 1000, still: still.matches, rising: Math.max(0, rest), climbers, santa: screen !== 'end', ruler: screen !== 'join' && screen !== 'lobby' && !(screen === 'end' && h > w), lantern: lanternLit && screen === 'ask' });
+  visit.draw(dt, still.matches);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

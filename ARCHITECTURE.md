@@ -135,3 +135,8 @@ A phone game for 3 to 8 people at `/roulette/`. Unlike Don't Wake Appachan, the 
 - **The tin:** `Capsules` is a separate table, kept when the stack is deleted, with point-in-time recovery. It opens at midnight, Indian time, as the next 1 January begins (`seasonOf`). Then people unfold the slips one by one and can promise to check on each other. The link holds a 128-bit id and is the only key, so treat it as a secret.
 
 **Turning it on:** `cdk deploy` prints `RouletteWsUrl`; set it as `VITE_ROULETTE_WS_URL` in Amplify. For AI prophecies, store the OpenRouter key as a SecureString in Parameter Store, in the stack's region, named `/family-games/openrouter-key`. Never put it in a `VITE_` variable: those are public. Without a key the game uses its own prophecies.
+
+## 12. KrisKrill
+A Christmas quiz at `/kriskrill/`, for one person or up to four. It keeps its own folder, `kriskrill/`, with its own README, backend (`kriskrill/infra`) and settings. `web/tools/kriskrill.ts` puts it on this site: `npm run dev` serves it from the same port, and `npm run build` writes it to `web/dist/kriskrill`.
+
+Its live server addresses are in `kriskrill/web/.env.production`. To play with friends while developing, put a `VITE_WS_URL` in `kriskrill/web/.env.local`.

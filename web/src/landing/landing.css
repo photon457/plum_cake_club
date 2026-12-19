@@ -84,6 +84,11 @@ a { color: inherit; }
 .resolve p { max-width: 40ch; margin: .8em 0 1.3em; }
 .resolve .players { margin: 1em 0 0; font-size: 1.1rem; color: var(--blush); }
 
+/* ---------- KrisKrill */
+.krill { max-width: 46ch; margin: 0 auto; padding: clamp(50px, 9vh, 110px) var(--gutter) 0; text-align: center; }
+.krill p { margin: .8em 0 1.3em; }
+.krill .players { margin: 1em 0 0; font-size: 1.1rem; color: var(--blush); }
+
 /* ---------- coming soon: ornaments on one garland */
 .soon { position: relative; padding: clamp(80px, 12vh, 140px) 0 clamp(80px, 12vh, 130px); overflow: clip; }
 .soon h2 { text-align: center; padding: 0 var(--gutter); }

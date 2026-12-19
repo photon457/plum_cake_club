@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.local
 cdk.out/
+web/tools/_renders/
+__pycache__/

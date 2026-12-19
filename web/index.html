@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Family Games: Christmas games for the whole family</title>
+  <meta name="description" content="Christmas games your whole family can play together in the browser, wherever everyone is tonight. First up: Don't Wake Appachan." />
+  <meta property="og:title" content="Family Games" />
+  <meta property="og:description" content="Christmas games your whole family can play together, wherever everyone is tonight." />
+  <meta property="og:image" content="/assets/landing/og-image.jpg" />
+  <meta name="theme-color" content="#4d060b" />
+  <link rel="icon" href="/assets/landing/moon.webp" type="image/webp" />
+  <link rel="preload" as="image" href="/assets/landing/appachan.webp" fetchpriority="high" />
+  <link rel="stylesheet" href="/src/landing/landing.css" />
+</head>
+
+<body>
+  <a class="skip" href="#games">Skip to the games</a>
+
+  <header class="nav">
+    <a class="nav-name" href="/">Family Games</a>
+    <nav aria-label="Main">
+      <a href="#games">Games</a>
+      <a href="#how">How to play</a>
+      <a href="#join">Join a room</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hello">
+      <canvas class="snow" aria-hidden="true"></canvas>
+      <div class="sky" aria-hidden="true">
+        <img class="moon" src="/assets/landing/moon.webp" width="480" height="480" alt="" />
+        <div class="away"><div class="glide"><img class="sleigh" src="/assets/landing/sleigh.webp" width="900" height="352" alt="" /></div></div>
+      </div>
+      <div class="hero-text">
+        <h1 id="hello"><span>Merry</span> <span>Christmas</span></h1>
+        <p>Games for the whole family to play together, wherever everyone is tonight.</p>
+        <a class="button" href="#games">See the games</a>
+      </div>
+      <img class="appachan" src="/assets/landing/appachan.webp" width="1150" height="1227"
+        alt="A felt grandfather with a big white moustache and gold glasses, in a red Santa coat and a Kerala mundu. He holds a plum cake and a small Christmas tree." />
+    </section>
+
+    <section class="night" id="games" aria-labelledby="night-title">
+      <div class="stage">
+        <div class="room" aria-hidden="true">
+          <img class="asleep" src="/assets/landing/bedroom.webp" width="2200" height="1150" alt="" loading="lazy" />
+          <img class="awake" src="/assets/landing/bedroom-awake.webp" width="2200" height="1150" alt="" loading="lazy" />
+          <div class="cousin"><img src="/assets/landing/cousin-a.webp" width="700" height="778" alt="" loading="lazy" /><img src="/assets/landing/cousin-b.webp" width="700" height="778" alt="" loading="lazy" /></div>
+        </div>
+        <div class="night-text">
+          <h2 id="night-title">Don’t Wake Appachan</h2>
+          <p>Steal the plum cake from your grandfather’s house at midnight. Your real microphone is listening, so if you laugh, he wakes up.</p>
+          <a class="button" href="/appachan/">Play now</a>
+          <p class="needs">You need a laptop or computer to play this one.</p>
+        </div>
+        <p class="hint" aria-hidden="true"><span class="hint-soft">Scroll softly. He’s a light sleeper.</span><span class="hint-loud">Too loud! Freeze.</span></p>
+      </div>
+    </section>
+
+    <section class="soon" aria-labelledby="soon-title">
+      <h2 id="soon-title">Five more are on the way</h2>
+      <div class="garland" aria-hidden="true"></div>
+      <ul class="ornaments">
+        <li>
+          <div class="hang"><img src="/assets/landing/chimney.webp" alt="" loading="lazy" /></div>
+          <h3>Down the Chimney</h3>
+          <p>Give the answer nobody else thinks of. Every point drops you further down.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/baubles.webp" alt="" loading="lazy" /></div>
+          <h3>Find the Grinch</h3>
+          <p>Everyone knows the secret word except one. Give a clue, then vote out the bluffer.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/scroll.webp" alt="" loading="lazy" /></div>
+          <h3>Resolution Roulette</h3>
+          <p>Write resolutions for each other, then guess who wrote yours.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/clock.webp" alt="" loading="lazy" /></div>
+          <h3>Blind Countdown</h3>
+          <p>The clock loses its hands. Tap at exactly zero and ignore the fake countdowns.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/lantern.webp" alt="" loading="lazy" /></div>
+          <h3>Midnight Heist</h3>
+          <p>A second night and a bigger house. Appachan has learned a few things.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div>
+        <h2 id="how-title">How to play</h2>
+        <ol>
+          <li><h3>Open a room</h3><p>One of you creates it and sends the four-letter code to the family group.</p></li>
+          <li><h3>Turn on your microphones</h3><p>The game measures how loud you are. It only sends a recording if you get caught and have to say your excuse.</p></li>
+          <li><h3>Get the cake out of the gate</h3><p>Sneak, hide and whisper. You can play on your own or with up to three others.</p></li>
+        </ol>
+      </div>
+      <form class="join" id="join" action="/appachan/" novalidate>
+        <h2>Got a room code?</h2>
+        <label for="code">Type the four letters you were sent</label>
+        <div class="join-row">
+          <input id="code" name="join" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
+          <button class="button">Join the room</button>
+        </div>
+        <p id="code-help" role="status">Play on a laptop with a keyboard and a mouse.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p class="wish">Happy Christmas from Kerala</p>
+    <p>Go and call your grandparents.</p>
+  </footer>
+
+  <script type="module" src="/src/landing/main.ts"></script>
+</body>
+
+</html>

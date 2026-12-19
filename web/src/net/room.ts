@@ -1,4 +1,5 @@
 // The connection to a room on the relay. Set VITE_WS_URL in web/.env.local to turn on playing together.
+import { roomPart, withGame } from '../../../shared/codes';
 import type { GuestMessage, JoinMessage, RelayMessage } from '../../../shared/protocol';
 
 const URL = import.meta.env.VITE_WS_URL as string | undefined;
@@ -21,7 +22,7 @@ export function openRoom(name: string, code: string | undefined, onMessage: (m: 
     const alive = setInterval(() => send('{"type":"alive"}'), 240_000);
 
     socket.onopen = () => {
-      const join: JoinMessage = { type: 'join', room: code, name };
+      const join: JoinMessage = { type: 'join', room: code && roomPart(code), name };
       send(JSON.stringify(join));
     };
     socket.onmessage = (event) => {
@@ -33,7 +34,7 @@ export function openRoom(name: string, code: string | undefined, onMessage: (m: 
       if (reply.type !== 'joined') return;
       clearTimeout(timer);
       room = {
-        code: reply.room, id: reply.id, host: code === undefined, send, tell: (message) => send(JSON.stringify(message)),
+        code: withGame('appachan', reply.room), id: reply.id, host: code === undefined, send, tell: (message) => send(JSON.stringify(message)),
         close: () => { done = true; socket.close(); },
       };
       resolve(room);

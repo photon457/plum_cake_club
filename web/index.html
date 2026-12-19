@@ -120,21 +120,23 @@
 
     <section class="how" id="how" aria-labelledby="how-title">
       <div>
-        <h2 id="how-title">How to play Don’t Wake Appachan</h2>
+        <h2 id="how-title">How to play together</h2>
         <ol>
-          <li><h3>Open a room</h3><p>One of you creates it and sends the four-letter code to the family group.</p></li>
-          <li><h3>Turn on your microphones</h3><p>The game measures how loud you are. It only sends a recording if you get caught and have to say your excuse.</p></li>
-          <li><h3>Get the cake out of the gate</h3><p>Sneak, hide and whisper. You can play on your own or with up to three others.</p></li>
+          <li><h3>Pick a game and open a room</h3><p>One of you does this. Don’t Wake Appachan needs a laptop each. The other two work on phones.</p></li>
+          <li><h3>Send the code to the family group</h3><p>It has six letters, and the first two say which game it is.</p></li>
+          <li><h3>Everyone joins, then you start</h3><p>They type the code here or open your invite link. Whoever opened the room starts the game when everyone is in.</p></li>
         </ol>
       </div>
-      <form class="join" id="join" action="/appachan/" novalidate>
+      <form class="join" id="join" novalidate>
         <h2>Got a room code?</h2>
-        <label for="code">Type the letters you were sent</label>
+        <label for="join-name">Your name</label>
+        <input id="join-name" maxlength="14" autocomplete="given-name" />
+        <label for="code">The six letters you were sent</label>
         <div class="join-row">
-          <input id="code" name="join" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
+          <input id="code" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
           <button class="button">Join the room</button>
         </div>
-        <p id="code-help" role="status">Four letters open Don’t Wake Appachan, on a laptop. Five open Resolution Roulette, on your phone. Chrillion codes go in on <a href="/chrillion/">its own page</a>.</p>
+        <p id="code-help" role="status">Works for every game. You go straight into the room.</p>
       </form>
     </section>
 

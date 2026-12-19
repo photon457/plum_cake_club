@@ -6,6 +6,8 @@ import { type Climber, WOOL, artReady, drawClimb, placeAt } from './climb';
 import { addClimb, heightOf, readDiary, saveToday, todaysClimb } from './diary';
 import { judge } from './judge';
 import { Party } from './party';
+import { codeFor } from '../../../shared/codes';
+import { isElsewhere, sentHere } from '../join';
 import { type Incoming, type Room, hasRooms, openRoom } from './room';
 import { createSound } from './sound';
 
@@ -331,7 +333,7 @@ function lobby() {
   $<HTMLButtonElement>('begin').disabled = players.length < 2;
   $('lobbyHint').textContent = phase !== 'lobby' ? 'They’re halfway up. You join at the next question.'
     : !party ? `${hostName()} starts the climb when everyone is here.`
-    : players.length < 2 ? 'Send your friends the link or the four letters. You need at least one.' : 'Start when everyone is here.';
+    : players.length < 2 ? 'Send your friends the link or the six letters. You need at least one.' : 'Start when everyone is here.';
   if (screen !== 'lobby') show('lobby');
 }
 
@@ -362,8 +364,10 @@ function onMessage(m: Incoming) {
 
 async function enter() {
   myName = $<HTMLInputElement>('name').value.trim();
-  const code = $<HTMLInputElement>('code').value.trim().toUpperCase();
-  if (!myName) return;
+  const typed = $<HTMLInputElement>('code').value.trim();
+  if (!myName || isElsewhere('chrillion', typed, myName)) return;
+  const code = codeFor('chrillion', typed);
+  if (typed && !code) { $('refused').textContent = 'A room code has six letters, like CHKTQX, and never I or O. Check the message you were sent.'; $('code').focus(); return; }
   const button = $<HTMLButtonElement>('enter');
   button.disabled = true;
   $('refused').textContent = '';
@@ -421,7 +425,7 @@ function askCode(code = '') {
 }
 
 async function invite() {
-  const link = `${location.origin}${location.pathname}?room=${room!.code}`;
+  const link = `${location.origin}${location.pathname}?join=${room!.code}`;
   try {
     await navigator.clipboard.writeText(link);
     $('lobbyHint').textContent = 'Link copied. Send it to your friends.';
@@ -569,5 +573,9 @@ requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (room) leave('You left the room.'); });
 
 home();
-const invited = new URLSearchParams(location.search).get('room');
-if (invited && hasRooms) askCode(invited.slice(0, 4).toUpperCase());
+const asking = new URLSearchParams(location.search), sent = sentHere('chrillion');
+const invited = codeFor('chrillion', sent?.code ?? asking.get('join') ?? asking.get('room') ?? ''); // ?room= is in older links
+if (invited && hasRooms) {
+  askCode(invited);
+  if (sent) { $<HTMLInputElement>('name').value = sent.name; void enter(); }
+}

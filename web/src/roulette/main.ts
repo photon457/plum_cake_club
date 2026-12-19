@@ -1,5 +1,7 @@
 // Resolution Roulette on a phone. The server decides everything; this draws what it says and sends back what you do.
-import { HOUSE, MAX_HANDS, MAX_NAME, MAX_TEXT, MIN_PLAYERS, ROULETTE_CODE, type CapsulePerson, type CapsuleView, type ClientMessage, type RoomView, type ServerMessage } from '../../../shared/roulette/protocol';
+import { codeFor } from '../../../shared/codes';
+import { isElsewhere, sentHere } from '../join';
+import { HOUSE, MAX_HANDS, MAX_NAME, MAX_TEXT, MIN_PLAYERS, type CapsulePerson, type CapsuleView, type ClientMessage, type RoomView, type ServerMessage } from '../../../shared/roulette/protocol';
 import { hasServer, openLine, type Line } from './net';
 
 const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector(q) as T;
@@ -40,7 +42,12 @@ async function share(button: HTMLElement, title: string, text: string, url: stri
 
 // ---------------------------------------------------------------- who am I
 interface Seat { room: string; token: string; name: string }
-const read = (store: Storage): Seat | null => { try { return JSON.parse(store.getItem('roulette') ?? 'null'); } catch { return null; } };
+const read = (store: Storage): Seat | null => {
+  try {
+    const s = JSON.parse(store.getItem('roulette') ?? 'null') as Seat | null;
+    return s && { ...s, room: codeFor('roulette', s.room) ?? '' }; // seats saved before codes had six letters
+  } catch { return null; }
+};
 // This tab goes straight back to its seat. Another tab on the same phone is asked first, so two people can share a laptop.
 let seat = read(sessionStorage);
 const keep = (s: Seat | null) => {
@@ -50,7 +57,8 @@ const keep = (s: Seat | null) => {
 
 const params = new URLSearchParams(location.search);
 const tinId = params.get('tin')?.toLowerCase() ?? '';
-let invited = (params.get('join') ?? '').toUpperCase();
+const sent = sentHere('roulette');
+let invited = codeFor('roulette', sent?.code ?? params.get('join') ?? '') ?? '';
 
 let line: Line | null = null;
 let view: RoomView | null = null;
@@ -145,15 +153,17 @@ function home(problem = '') {
   ticking = null;
   setTin(3, 'off', 'home');
   roomTag.hidden = leave.hidden = true;
-  const guest = ROULETTE_CODE.test(invited);
+  const guest = Boolean(invited);
   const saved = read(localStorage);
-  const name = h('input', { id: 'name', maxlength: MAX_NAME, autocomplete: 'given-name', value: saved?.name ?? '', required: true });
-  const code = h('input', { id: 'code', class: 'code-input', maxlength: 5, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+  const name = h('input', { id: 'name', maxlength: MAX_NAME, autocomplete: 'given-name', value: sent?.name ?? saved?.name ?? '', required: true });
+  const code = h('input', { id: 'code', class: 'code-input', maxlength: 10, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
   const note = h('p', { class: 'problem', role: 'alert' }, problem);
-  const go = (room?: string) => {
+  const go = (typed?: string) => {
     const n = name.value.trim();
     if (!n) { note.textContent = 'Type your name first, so the others know who to blame.'; name.focus(); return; }
-    if (room !== undefined && !ROULETTE_CODE.test(room)) { note.textContent = 'A code for this game has five letters, and never I or O.'; code.focus(); return; }
+    if (typed && isElsewhere('roulette', typed, n)) return;
+    const room = typed === undefined ? undefined : codeFor('roulette', typed);
+    if (room === null) { note.textContent = 'A room code has six letters, like RRKTQX, and never I or O. Check the message you were sent.'; code.focus(); return; }
     note.textContent = '';
     begin({ room: room ?? '', token: '', name: n });
   };
@@ -165,7 +175,7 @@ function home(problem = '') {
     h('form', { class: 'stack', novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); go(guest ? invited : undefined); } },
       h('label', { for: 'name' }, 'Your name'), name,
       h('button', { disabled: !hasServer }, guest ? `Join room ${invited}` : 'Open a room')),
-    !guest && h('form', { class: 'stack join', novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); go(code.value.trim().toUpperCase()); } },
+    !guest && h('form', { class: 'stack join', novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); go(code.value); } },
       h('label', { for: 'code' }, 'Already have a code?'),
       h('div', { class: 'row' }, code, h('button', { disabled: !hasServer }, 'Join the room'))),
     note,
@@ -476,4 +486,8 @@ function openTin(c: CapsuleView) {
 // ---------------------------------------------------------------- start
 if (tinId) visitTin();
 else if (seat?.token && (!invited || invited === seat.room)) begin(seat);
-else { seat = null; home(); }
+else if (sent && hasServer) {
+  // Straight in from the landing page, or back to the seat this phone already had there.
+  const saved = read(localStorage);
+  begin(saved?.room === sent.code && saved.name.toLowerCase() === sent.name.toLowerCase() ? saved : { room: sent.code, token: '', name: sent.name });
+} else { seat = null; home(); }

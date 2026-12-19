@@ -4,7 +4,7 @@ A Christmas game at `/chrillion/`. Seven questions, 25 seconds each, one answer.
 
 - **Today's climb:** the same seven questions for everyone, once a day. No question returns until the whole bank has been used.
 - **Free climb:** a random seven, as often as you like.
-- **With friends:** up to eight in a room, by invite link or four-letter code, same questions at the same moment.
+- **With friends:** up to eight in a room, by invite link or six-letter code, same questions at the same moment.
 
 ## Run it
 

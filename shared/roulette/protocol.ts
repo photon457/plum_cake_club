@@ -7,8 +7,8 @@ export const MAX_TEXT = 140;
 /** Times the names can be drawn before the tin is sealed. */
 export const MAX_HANDS = 3;
 export const MAX_NAME = 16;
-/** Five letters, so nobody mixes it up with a four-letter code for Don't Wake Appachan. No I or O. */
-export const ROULETTE_CODE = /^[A-HJ-NP-Z]{5}$/;
+/** The room's part of a code (see shared/codes.ts). No I or O. Rooms opened before the change have five letters. */
+export const ROULETTE_CODE = /^[A-HJ-NP-Z]{4,5}$/;
 export const CAPSULE_ID = /^[0-9a-f]{32}$/;
 /** Appachan slips in resolutions of his own, so nobody can work out the authors by elimination. */
 export const HOUSE = 'house';

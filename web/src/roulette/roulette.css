@@ -60,7 +60,7 @@ textarea + .quiet { align-self: flex-end; padding: .55em .9em; font-size: 1.05re
 
 /* ---------- waiting for everyone */
 .code { display: flex; gap: clamp(5px, 2vw, 10px); }
-.code span { display: grid; place-items: center; width: clamp(50px, 15.4vw, 78px); aspect-ratio: 5 / 6; background: var(--paper); color: var(--ink); font: clamp(2.2rem, 10vw, 3.4rem)/1 var(--display); box-shadow: 0 8px 14px #20020466; }
+.code span { display: grid; place-items: center; width: clamp(40px, 12.8vw, 68px); aspect-ratio: 5 / 6; background: var(--paper); color: var(--ink); font: clamp(1.9rem, 8.6vw, 3rem)/1 var(--display); box-shadow: 0 8px 14px #20020466; }
 .code span:nth-child(odd) { transform: rotate(-2.5deg); }
 .code span:nth-child(even) { transform: rotate(2deg) translateY(3px); }
 .people { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 22px; font: 1.7rem/1.4 var(--display); }

@@ -94,7 +94,7 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
     if (m.room === undefined) {
       if (!name) return refuse('Type your name first.');
       for (let tries = 0; tries < 8; tries++) {
-        const code = Array.from({ length: 5 }, () => LETTERS[random(LETTERS.length)]).join(''), token = secret();
+        const code = Array.from({ length: 4 }, () => LETTERS[random(LETTERS.length)]).join(''), token = secret();
         const room = newRoom(code, secret(), Boolean(prophet), now());
         const me = enter(room, name, token, conn);
         if (typeof me === 'string' || !(await store.put(roomKey(code), room, 0, ROOM_MS))) continue;

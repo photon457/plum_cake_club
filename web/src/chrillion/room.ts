@@ -1,4 +1,5 @@
 // The connection to a room on the relay. While developing, the dev server has its own rooms; otherwise set VITE_CHRILLION_WS_URL.
+import { roomPart, withGame } from '../../../shared/codes';
 import type { JoinMessage, RelayMessage } from '../../../shared/chrillion/protocol';
 
 const URL = (import.meta.env.VITE_CHRILLION_WS_URL as string | undefined)
@@ -21,7 +22,7 @@ export function openRoom(name: string, code: string | undefined, onMessage: (m: 
     // The server hangs up after ten quiet minutes, which a lobby can easily reach.
     const alive = setInterval(() => send({ type: 'alive' }), 240_000);
 
-    socket.onopen = () => send({ type: 'join', room: code, name } satisfies JoinMessage);
+    socket.onopen = () => send({ type: 'join', room: code && roomPart(code), name } satisfies JoinMessage);
     socket.onmessage = (event) => {
       let m: Incoming;
       try { m = JSON.parse(String(event.data)); } catch { return; }
@@ -30,7 +31,7 @@ export function openRoom(name: string, code: string | undefined, onMessage: (m: 
       if (reply.type === 'refused') fail(reply.reason);
       if (reply.type !== 'joined') return;
       clearTimeout(timer);
-      room = { code: reply.room, id: reply.id, host: code === undefined, send, close: () => { done = true; socket.close(); } };
+      room = { code: withGame('chrillion', reply.room), id: reply.id, host: code === undefined, send, close: () => { done = true; socket.close(); } };
       resolve(room);
     };
     socket.onclose = () => {

@@ -9,7 +9,9 @@ import { createCustomizer, loadLook } from './ui/customize';
 import { INTRO, OUTRO, introAt, showcaseShot } from './ui/intro';
 import { type Appearance, cleanLook } from '../../shared/appearance';
 import { createMinimap } from './ui/minimap';
-import { MAX_COUSINS, ROOM_CODE, type TalkLine } from '../../shared/protocol';
+import { codeFor, readCode } from '../../shared/codes';
+import { MAX_COUSINS, type TalkLine } from '../../shared/protocol';
+import { isElsewhere, sentHere } from './join';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
 import { createMirror, ease, readInput, snapshot } from './net/mirror';
 import { type Incoming, type Room, hasRooms, openRoom } from './net/room';
@@ -515,7 +517,7 @@ let connecting = false;
 /** Hosting and joining need a name first, and joining needs a code too. */
 function checkNames() {
   (el('host') as HTMLButtonElement).disabled = connecting || !myName();
-  (el('join') as HTMLButtonElement).disabled = connecting || !myName() || codeInput.value.trim().length !== 4;
+  (el('join') as HTMLButtonElement).disabled = connecting || !myName() || !(codeFor('appachan', codeInput.value) || readCode(codeInput.value));
   el('name-hint').hidden = !!myName();
 }
 nameInput.addEventListener('input', checkNames);
@@ -546,7 +548,7 @@ async function enterRoom(code?: string) {
 el('host').addEventListener('click', () => void enterRoom());
 el('join-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  void enterRoom(codeInput.value.trim().toUpperCase());
+  if (!isElsewhere('appachan', codeInput.value, myName())) void enterRoom(codeFor('appachan', codeInput.value) ?? undefined);
 });
 el('start').addEventListener('click', () => start());
 el('leave').addEventListener('click', () => {
@@ -856,12 +858,18 @@ try { nameInput.value = localStorage.getItem('appachan.name') ?? ''; } catch { /
 const screenBefore = sessionStorage.getItem('appachan.screen');
 sessionStorage.removeItem('appachan.screen');
 go(screenBefore === 'solo' || (screenBefore === 'multi' && hasRooms) ? screenBefore : 'home');
-// The landing page and invite links send players here with ?join=CODE. They still give their name first.
-const joinCode = new URLSearchParams(location.search).get('join')?.toUpperCase();
-if (hasRooms && joinCode && ROOM_CODE.test(joinCode)) {
+// Invite links bring players here with ?join=CODE, and they give their name first. The landing page has already asked for it.
+const sent = sentHere('appachan');
+const joinCode = codeFor('appachan', sent?.code ?? new URLSearchParams(location.search).get('join') ?? '');
+if (hasRooms && joinCode) {
   go('multi');
   codeInput.value = joinCode;
+  if (sent) nameInput.value = sent.name;
   (myName() ? el('join') : nameInput).focus();
+  if (sent) {
+    for (const first of ['pointerdown', 'keydown']) addEventListener(first, sound, { once: true }); // some browsers stay silent until a click on this page
+    void enterRoom(joinCode);
+  }
 }
 checkNames();
 //@@

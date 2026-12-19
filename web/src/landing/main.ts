@@ -1,4 +1,6 @@
 // The landing page's motion: snow, the scroll-driven tiptoe past Appachan, and ornaments that swing. No library.
+import { gameOf, readCode, type GameId } from '../../../shared/codes';
+import { goToRoom } from '../join';
 import { startCountdown } from './newyear';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
@@ -116,18 +118,36 @@ if (!still.matches) { walked = progress(); requestAnimationFrame(frame); }
 // ---------------------------------------------------------------- join by code
 const form = $<HTMLFormElement>('.join');
 const code = $<HTMLInputElement>('#code');
+const who = $<HTMLInputElement>('#join-name');
 const help = $('#code-help');
 const helpText = help.textContent!;
-code.addEventListener('input', () => { code.removeAttribute('aria-invalid'); help.className = ''; help.textContent = helpText; });
+const say = (text: string, wrong?: HTMLInputElement) => {
+  help.className = wrong ? 'bad' : '';
+  help.textContent = text;
+  for (const box of [who, code]) box.removeAttribute('aria-invalid');
+  wrong?.setAttribute('aria-invalid', 'true');
+  wrong?.focus();
+};
+const hints: Record<GameId, string> = {
+  appachan: matchMedia('(pointer: coarse)').matches ? 'This is a room in Don’t Wake Appachan, which needs a laptop. Open the code there.' : 'This is a room in Don’t Wake Appachan. Headphones help.',
+  roulette: 'This is a room in Resolution Roulette. Your phone is the best place to play.',
+  chrillion: 'This is a room in Chrillion. Play on your phone or your laptop.',
+};
+// The first two letters say which game it is, so say so while they are still typing.
+const hint = () => { const game = gameOf(code.value); say(game ? hints[game] : helpText); };
+code.addEventListener('input', hint);
+who.addEventListener('input', hint);
+try { who.value = localStorage.getItem('player-name') ?? ''; } catch { /* private window */ }
 form.addEventListener('submit', (e) => {
   e.preventDefault();
-  const value = code.value.trim().toUpperCase();
-  // Never I or O. Four letters is a room for Don't Wake Appachan, five is one for Resolution Roulette.
-  if (/^[A-HJ-NP-Z]{4,5}$/.test(value)) { location.assign(`/${value.length === 4 ? 'appachan' : 'roulette'}/?join=${value}`); return; }
-  help.className = 'bad';
-  help.textContent = value.length < 4 ? 'A room code has four or five letters. Check the message you were sent.' : 'Room codes are only letters, and never I or O. Check the message you were sent.';
-  code.setAttribute('aria-invalid', 'true');
-  code.focus();
+  const name = who.value.trim(), room = readCode(code.value);
+  if (!name) return say('Type your name, so the others know who has arrived.', who);
+  if (!room) {
+    return say(gameOf(code.value) || code.value.trim().length < 6 ? 'A room code has six letters, and never I or O. Check the message you were sent.'
+      : 'No game here starts with those two letters. Check the message you were sent.', code);
+  }
+  try { localStorage.setItem('player-name', name); } catch { /* private window */ }
+  goToRoom(room.game, room.code, name);
 });
 
 // ---------------------------------------------------------------- the biscuit tin: slips drop in when you reach it

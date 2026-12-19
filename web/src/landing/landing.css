@@ -16,11 +16,11 @@ a { color: inherit; }
 .skip:focus { top: 16px; }
 
 /* ---------- nav */
-.nav { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 18px var(--gutter); }
+.nav { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px var(--gutter); }
 .nav a { text-decoration: none; }
 .nav-name { padding: 9px 0; font: 1.65rem/1 var(--display); white-space: nowrap; }
 .nav nav { display: flex; gap: clamp(18px, 2.6vw, 40px); }
-.nav nav a { padding: 9px 0; text-underline-offset: .4em; }
+.nav nav a { padding: 9px 0; white-space: nowrap; text-underline-offset: .4em; }
 .nav nav a:hover { text-decoration: underline 2px var(--brass); }
 
 /* ---------- hero */
@@ -118,6 +118,7 @@ a { color: inherit; }
 .join label { display: block; margin: .8em 0 .6em; }
 .join-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .join input { width: 6.2em; min-width: 0; flex: 1 1 6.2em; padding: .3em .5em; border: 2px solid #f9ead699; border-radius: 6px; background: var(--deep); color: var(--cream); font: 1.8rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+#join-name { width: 100%; font: inherit; line-height: 1.5; letter-spacing: 0; text-transform: none; }
 .join input[aria-invalid='true'] { border-color: var(--brass); }
 #code-help { margin-top: 1em; min-height: 2.9em; font-size: 1.1rem; color: var(--blush); }
 #code-help.bad { color: #ffd591; }
@@ -174,6 +175,9 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .nav { padding-top: 12px; }
   .join-row > * { flex: 1 1 100%; text-align: center; }
   .nav nav a:not(:last-child) { display: none; }
+  .nav-name { font-size: clamp(1.2rem, 6.2vw, 1.65rem); }
+  .nav nav a:last-child { display: flex; align-items: center; min-height: 44px; padding: 0 clamp(.6em, 3.6vw, 1em); border-radius: 6px; box-shadow: inset 0 0 0 2px #f9ead699; font-size: clamp(1rem, 4.4vw, 1.15rem); line-height: 1; }
+  .nav nav a:last-child:hover { text-decoration: none; background: var(--velvet); }
   .ornaments { grid-template-columns: 1fr 1fr; }
   .ornaments li { --drop: 30px; }
   .ornaments li:nth-child(even) { --drop: 78px; }

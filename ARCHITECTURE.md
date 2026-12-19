@@ -140,3 +140,8 @@ A phone game for 3 to 8 people at `/roulette/`. Unlike Don't Wake Appachan, the 
 A Christmas game at `/chrillion/`, for one person or up to eight: the rarer a true answer, the higher your star climbs. The page is in `web/src/chrillion`, the shared rules, judge and rooms in `shared/chrillion`, and its own AWS stack in `chrillion/infra`. [chrillion/README.md](chrillion/README.md) covers scoring, the judge and deploying.
 
 An AI on OpenRouter judges answers that are not on a question's list. The key is the one Resolution Roulette uses (§11). The stack is still called `KrisKrill`, the game's first name, so that its live addresses in `web/.env.production` do not change.
+
+## 13. Room codes
+Every game uses six letters: two for the game (`AP` Don't Wake Appachan, `RR` Resolution Roulette, `CH` Chrillion) and four for the room. `shared/codes.ts` reads and checks them. Servers only know the room's four letters: each game's connection file adds the first two when it shows a code and drops them when it joins, so the servers did not have to change together.
+
+The join box on the landing page asks for a name and a code, then `web/src/join.ts` hands both to the right game, which goes straight into the room. Typing another game's code inside a game does the same. Invite links (`?join=CODE`) still ask for a name.

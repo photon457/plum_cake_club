@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "skills": {
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "106acf230014cbb43ca34e6410371321b56ca742f9ee0442e8ec05bf02eb0384"
+    },
+    "gsap-scrolltrigger": {
+      "source": "craftwork.design",
+      "sourceType": "well-known",
+      "computedHash": "04f59de892f8666ef6e6dee108159a0c462f47ecb5b40b60a834d9a75e4dbf5f"
+    }
+  }
+}

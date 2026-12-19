@@ -185,7 +185,7 @@ export function createSfx() {
 
   let filmBus: GainNode | null = null;
   /** The opening film's music: a tanpura-like drone, small bells in the pentatonic, and children's voices joining for the carol. */
-  function filmMusic(on: boolean) {
+  function filmMusic(on: boolean, kind: 'intro' | 'outro' = 'intro') {
     if (filmBus) {
       const old = filmBus;
       old.gain.cancelScheduledValues(context.currentTime);
@@ -219,10 +219,11 @@ export function createSfx() {
     const pentatonic = [784, 880, 988, 1175, 1319, 1568];
     for (let k = 0; k < 24; k++) glockenspiel(pentatonic[(k * 5 + (k >> 2)) % pentatonic.length], t0 + 1 + k * 1.75 + (k % 3) * 0.2, 0.035, ((k * 37) % 100) / 100 * 1.2 - 0.6, bus);
     // The children arrive for the carol scene and sing to the end.
-    sing(t0 + 14, 0.335, 0.06, 0, bus);
+    const choirAt = kind === 'outro' ? 0.4 : 14;
+    sing(t0 + choirAt, kind === 'outro' ? 0.3 : 0.335, kind === 'outro' ? 0.075 : 0.06, 0, bus);
     // A soft low drum on each bar once they sing.
     for (let bar = 0; bar < 12; bar++) {
-      const at = t0 + 14 + bar * 2.01;
+      const at = t0 + choirAt + bar * (kind === 'outro' ? 1.8 : 2.01);
       const o = context.createOscillator();
       const g = context.createGain();
       o.frequency.setValueAtTime(110, at);
@@ -264,8 +265,6 @@ export function createSfx() {
       }
     },
     meow: (v, pan) => { tone(650, 0.25, v * 0.4, { to: 980, type: 'triangle', pan }); tone(980, 0.4, v * 0.4, { to: 520, type: 'triangle', delay: 0.23, pan }); },
-    giggle: (v, pan) => [0, 1, 2, 3].forEach((i) => tone(750 + (i % 2) * 180, 0.1, v * 0.4, { delay: i * 0.11, pan })),
-    yell: (v, pan) => tone(700, 0.9, v * 0.7, { type: 'sawtooth', to: 950, pan }),
     ghost: (v) => { tone(220, 4, v * 0.3, { to: 440 }); tone(233, 4, v * 0.3, { to: 300 }); hiss(3, v * 0.2, 600, { q: 8 }); },
     powerCut: (v) => { tone(300, 1.2, v * 0.6, { to: 40, type: 'sawtooth' }); },
     bells: (v) => {
@@ -285,12 +284,14 @@ export function createSfx() {
     owl: (v) => { tone(430, 0.35, v * 0.06, { to: 380, pan: -0.7 }); tone(400, 0.5, v * 0.06, { delay: 0.5, to: 340, pan: -0.7 }); },
     // Far away: the first four bars from the church, muffled.
     distantCarol: (v) => sing(context.currentTime + 0.05, 0.4, v * 0.03, 0.7, master, 0, 4, 0.45),
+    switch: (v, pan) => { tone(1800, 0.02, v * 0.35, { type: 'square', pan }); tone(900, 0.03, v * 0.3, { delay: 0.06, type: 'square', pan }); },
+    fuse: (v) => { tone(140, 0.12, v * 0.7, { to: 60 }); hiss(0.4, v * 0.3, 90, { filter: 'lowpass', delay: 0.05 }); tone(120, 1.2, v * 0.08, { delay: 0.15, to: 40 }); },
     thunder: (v) => { hiss(2.2, v * 0.5, 120, { filter: 'lowpass', q: 4 }); hiss(1.2, v * 0.3, 300, { delay: 0.3, filter: 'lowpass' }); },
     heart: (v) => { tone(62, 0.13, v * 0.6, { to: 42 }); tone(56, 0.15, v * 0.45, { delay: 0.2, to: 38 }); },
     crunch: (v) => { hiss(0.07, v * 0.5, 2600, { q: 2 }); hiss(0.07, v * 0.4, 3400, { delay: 0.11, q: 2 }); },
     rooster: (v) => [600, 800, 700, 500].forEach((f, i) => tone(f, 0.4, v * 0.5, { delay: i * 0.32, to: f * 1.3, type: 'sawtooth' })),
   };
-  const QUIET = new Set(['step', 'snore', 'heart', 'thunder', 'crunch', 'bell', 'owl', 'dogs', 'tomcat', 'distantCarol', 'giggle', 'key']);
+  const QUIET = new Set(['step', 'snore', 'heart', 'thunder', 'crunch', 'bell', 'owl', 'dogs', 'tomcat', 'distantCarol', 'key']);
 
   // The hum of the ceiling fans; it stops in a power cut.
   const fan = context.createOscillator();

@@ -13,12 +13,14 @@ const DURATION: Partial<Record<GameEventType, number>> = { poltergeist: 9, carol
 const HALL: Vec2 = at(0, 9.5, 10.5);
 
 export const isActive = (g: Game, type: GameEventType) => g.events.some((e) => e.type === type);
+/** Lights and fans work unless the fuse is pulled or the power is cut. */
+export const powerOn = (g: Game) => !g.fuseOff && !isActive(g, 'powerCut');
 
 /** How well the player is heard right now: below 1 when something else is making noise. */
 export function cover(g: Game): number {
   if (isActive(g, 'carol') || isActive(g, 'bells') || isActive(g, 'poltergeist')) return CONFIG.cover.loud;
   if (isActive(g, 'rain')) return CONFIG.cover.rain;
-  return isActive(g, 'powerCut') ? CONFIG.cover.powerCut : CONFIG.cover.fan;
+  return powerOn(g) ? CONFIG.cover.fan : CONFIG.cover.powerCut;
 }
 
 function start(g: Game, type: GameEventType) {
@@ -61,7 +63,7 @@ function start(g: Game, type: GameEventType) {
     }
     case 'cakeMoved': {
       const tin = g.tins.find((t) => t.hasCake && !t.opened);
-      const free = TIN_SPOTS.filter((s) => s.upstairs && !g.tins.some((t) => t.spot.id === s.id));
+      const free = TIN_SPOTS.filter((s) => !g.tins.some((t) => t.spot.id === s.id));
       if (!tin || !free.length) return;
       tin.spot = free[Math.floor(g.random() * free.length)];
       alertTo(family('ammachi')!, tin.spot.pos);

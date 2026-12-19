@@ -1,11 +1,11 @@
 # Design
 
 ## Loop
-Cross the yard, enter the house, find the key (Appachan's pillow or the kitchen hook), open the right tin upstairs (one cake, four decoys), and carry the cake to the gate. Everything you do makes noise; the family and Kuttan wake by distance, walls and floors.
+Cross the yard, enter the house, take the key (always under Appachan's pillow, upstairs), open the right tin on either floor (one cake, four decoys), and carry the cake to the gate. Everything you do makes noise; the family and Kuttan wake by distance, walls and floors.
 
 ## Systems (`web/src/sim`, pure TypeScript)
 - `game.ts`: one night. Movement, noise, hiding, items, cake, catching, scoring.
-- `family.ts`: sleep → stir → search → chase → return. `dog.ts`, `kunjumon.ts`, `events.ts`.
+- `family.ts`: sleep → stir → search → chase → return. `dog.ts`, `events.ts`.
 - `grid.ts` / `layout.ts`: two floors on one grid (first floor offset by 48 columns), stairs as a ramp.
 - `config.ts`: every tunable number.
 

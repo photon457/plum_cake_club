@@ -13,7 +13,7 @@ const party = (...names: string[]) => {
   return g;
 };
 const from = (c: Cousin, more: Partial<GuestInput> = {}): GuestInput =>
-  ({ ...STILL, pos: { ...c.pos }, facing: 0, moving: false, warp: c.warp, ...more });
+  ({ ...STILL, pos: { ...c.pos }, facing: 0, moving: false, warp: c.warp, lamp: c.lamp, ...more });
 const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += DT) stepGame(g, STILL, DT); };
 /** Puts Appachan, awake, right next to a cousin in his room. */
 const corner = (g: Game, c: Cousin) => {

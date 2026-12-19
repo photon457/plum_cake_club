@@ -54,7 +54,6 @@ describe('Kuttan', () => {
 describe('Ammachi', () => {
   it('raises the alarm when she finds the cake gone', () => {
     const g = createGame(3, 'easy');
-    g.kunjumon.fed = true;
     g.me.hasCake = true;
     g.me.pos = { x: 4.5, y: 14.5 };
     g.objects = [];

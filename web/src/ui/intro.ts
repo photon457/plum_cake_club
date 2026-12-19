@@ -4,7 +4,12 @@ import { BEDS, DOG_MAT, at, toWorld } from '../sim/grid';
 
 export interface V3 { x: number; y: number; z: number }
 export interface Shot { eye: V3; target: V3 }
-export interface Scene { seconds: number; from: Shot; to: Shot; caption: string; small?: string; sound?: string }
+export interface Scene {
+  seconds: number; from: Shot; to: Shot; caption: string; small?: string; sound?: string;
+  mode?: 'intro' | 'outro' | 'diary';
+  dawn?: [number, number];   // the sky at the start and end of the scene
+  facing?: number;           // which way Appachan faces, in the diary scene
+}
 
 const w = (p: Vec2, lift = 0): V3 => toWorld(p, lift);
 const shot = (eye: Vec2, eyeLift: number, target: Vec2, targetLift: number): Shot => ({ eye: w(eye, eyeLift), target: w(target, targetLift) });
@@ -69,19 +74,62 @@ export const INTRO: Scene[] = [
 
 export const INTRO_SECONDS = INTRO.reduce((sum, s) => sum + s.seconds, 0);
 
+const RING = { x: 21.5, y: 33.2 };
+const APPACHAN = BEDS.appachan.floor;
+const facingCamera = (eye: Vec2) => Math.atan2(eye.y - APPACHAN.y, eye.x - APPACHAN.x);
+
+/** After the cake reaches the gate: the kids eat it, then Appachan writes his diary. The last scene lasts until the diary is read. */
+export const OUTRO: Scene[] = [
+  {
+    seconds: 5.5, mode: 'outro', sound: 'win', dawn: [0.05, 0.12],
+    from: { eye: w({ x: 21.5, y: 29.0 }, 1.7), target: w(RING, 0.9) },
+    to: { eye: w({ x: 22.9, y: 30.2 }, 1.35), target: w(RING, 0.95) },
+    caption: 'The carol kids cheered. Nobody had ever seen the plum cake leave its tin.', small: 'Happy Christmas!',
+  },
+  {
+    seconds: 7, mode: 'outro', sound: 'carol', dawn: [0.12, 0.25],
+    from: { eye: w({ x: 18.3, y: 36.2 }, 1.1), target: w(RING, 0.85) },
+    to: { eye: w({ x: 24.9, y: 36.6 }, 1.5), target: w(RING, 0.95) },
+    caption: 'Every crumb was shared.', small: 'Even the corner piece.',
+  },
+  {
+    seconds: 5, mode: 'outro', sound: 'bell', dawn: [0.25, 0.55],
+    from: { eye: w({ x: 21.5, y: 36.5 }, 2.2), target: w({ x: 21.5, y: 26 }, 1.6) },
+    to: { eye: w({ x: 21.5, y: 31.5 }, 5.2), target: w({ x: 21.5, y: 22 }, 5.0) },
+    caption: 'Upstairs, a lamp came on…',
+  },
+  {
+    seconds: Infinity, mode: 'diary', sound: 'rooster', dawn: [0.7, 0.8], facing: facingCamera({ x: APPACHAN.x + 2.9, y: APPACHAN.y + 1.9 }),
+    from: { eye: w({ x: APPACHAN.x + 2.9, y: APPACHAN.y + 1.9 }, 1.55), target: w({ x: APPACHAN.x, y: APPACHAN.y }, 1.3) },
+    to: { eye: w({ x: APPACHAN.x + 2.0, y: APPACHAN.y + 1.5 }, 1.5), target: w({ x: APPACHAN.x, y: APPACHAN.y }, 1.35) },
+    caption: "Appachan's Diary",
+  },
+];
+
+/** The title screen: the cousin at the gate, off to the left of the options. */
+export function showcaseShot(pos: Vec2): Shot & { mode: 'showcase' } {
+  const eye = w({ x: pos.x + 0.35, y: pos.y - 2.3 }, 1.25);
+  const target = w(pos, 0.95);
+  return { eye, target: { ...target, x: target.x - 0.95 }, mode: 'showcase' };
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const mix = (a: V3, b: V3, t: number): V3 => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) });
 
-/** Where the film is at `time`: the camera, the caption and how visible it is. Null once it is over. */
-export function introAt(time: number) {
+/** Where a film is at `time`: the camera, the caption and how visible it is. Null once it is over. */
+export function introAt(time: number, scenes: Scene[] = INTRO) {
   let start = 0;
-  for (const [index, scene] of INTRO.entries()) {
+  for (const [index, scene] of scenes.entries()) {
     if (time < start + scene.seconds) {
       const local = time - start;
-      const t = ease(local / scene.seconds);
+      const t = ease(Math.min(1, local / (Number.isFinite(scene.seconds) ? scene.seconds : 14)));
       const fade = Math.min(1, local / 0.5, (scene.seconds - local) / 0.5);
-      return { index, scene, shot: { eye: mix(scene.from.eye, scene.to.eye, t), target: mix(scene.from.target, scene.to.target, t) }, fade: Math.max(0, fade), local };
+      const [d0, d1] = scene.dawn ?? [0, 0];
+      return {
+        index, scene, local, fade: Math.max(0, fade),
+        shot: { eye: mix(scene.from.eye, scene.to.eye, t), target: mix(scene.from.target, scene.to.target, t), mode: scene.mode ?? 'intro', dawn: lerp(d0, d1, t), facing: scene.facing } as const,
+      };
     }
     start += scene.seconds;
   }

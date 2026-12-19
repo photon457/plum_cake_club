@@ -1,0 +1,26 @@
+/* The biscuit tin. The same picture lies behind and in front of the slips; the front copy has its opening cut away.
+   data-lid: off, ready (hovering above) or on (sealed with wax). */
+.tin { position: relative; aspect-ratio: 1; filter: drop-shadow(0 26px 22px #20020480); }
+.tin > img { position: absolute; display: block; inset: 0; width: 100%; height: 100%; }
+/* the opening: an ellipse round 50% 38.7%, 35% wide and 14.8% high each way, seen in the render */
+.tin-front { --cut: radial-gradient(ellipse 34.6% 14.4% at 50% 38.9%, transparent 98%, #000 100%), linear-gradient(transparent 38.9%, #000 38.9%); -webkit-mask: var(--cut); mask: var(--cut); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.slips { position: absolute; inset: 0; transition: transform .3s .25s ease-in, opacity .1s .5s; }
+.tin[data-lid='on'] .slips { transform: translateY(14%); opacity: 0; }
+.slips img { position: absolute; left: calc(36% + var(--x)); top: calc(22% + var(--sink)); width: 28%; height: auto; transform: rotate(var(--turn)); animation: drop .55s cubic-bezier(.3, .9, .5, 1); }
+@keyframes drop { from { transform: translateY(-190%) rotate(calc(var(--turn) - 50deg)); opacity: 0; } 30% { opacity: 1; } }
+
+.tin > .lid { transition: transform .6s cubic-bezier(.4, 0, .3, 1), opacity .3s; }
+.tin[data-lid='off'] > .lid { transform: translateY(-34%) rotate(9deg); opacity: 0; }
+.tin[data-lid='ready'] > .lid { transform: translateY(-27%) rotate(5deg); }
+.tin > .wax { inset: 46% auto auto 37%; width: 26%; height: auto; opacity: 0; filter: drop-shadow(0 6px 5px #20020499); }
+.tin[data-lid='on'] > .wax { opacity: 1; }
+.tin.closing > .lid { animation: shut .5s cubic-bezier(.6, 0, .9, .5); }
+.tin.closing > .wax { animation: press .45s .75s cubic-bezier(.5, 0, .7, .4) backwards; }
+.tin.closing { animation: thud .35s 1.2s; }
+@keyframes shut { from { transform: translateY(-27%) rotate(5deg); } }
+@keyframes press { from { transform: scale(3); opacity: 0; } 40% { opacity: 1; } }
+@keyframes thud { 25% { transform: translateY(5px) scale(1.015, .985); } 60% { transform: translateY(-2px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .slips, .slips img, .tin, .tin > img { animation: none !important; transition: none !important; }
+}

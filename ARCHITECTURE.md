@@ -70,6 +70,9 @@ winthack/
 | `input` | guest → host (10 Hz) | position, facing, moving, sneak, mic noise, key presses; `warp` marks which of the host's placements it follows |
 | `answer` | guest → host | whether Ammachi believed the guest's excuse |
 | `snapshot` | host → guests (10 Hz) | everything that changes (about 1–2 KB); the seed rebuilds the rest (`web/src/net/mirror.ts`) |
+| `lobby` | host → guests | who is in the room, by name, the host first |
+| `intro` | host → guests | the host pressed start: everyone watches the story, then the night begins |
+| `look` / `looks` | guest → host / host → guests | how the cousins look |
 | `diary` | host → guests | the diary text at the end |
 
 The relay reads only `join`. It stamps `from` on guest messages, and checks size and room. Up to four cousins share a room, and guests can join during a night. Pings, spectators and their triggers are not built yet.
@@ -84,7 +87,7 @@ The leaderboard and saved results are not built yet.
 
 ## 7. Main flows
 1. **Load** — Amplify serves the Vite build, `.glb` models and voice mp3s over HTTPS (HTTPS is required for the mic).
-2. **Realtime** — host opens a room (`join`) → guests join with the code → host presses play → guests send `input` → `relay` forwards to the host → host simulates → `snapshot` to the guests. Guests walk at once on their own screen; the host puts them back after an impossible move.
+2. **Realtime** — host opens a room (`join`) → guests join with the code (everyone gives a name first) → the waiting room lists who is in → host presses start → the story plays for all → guests send `input` → `relay` forwards to the host → host simulates → `snapshot` to the guests. Guests walk at once on their own screen; the host puts them back after an impossible move.
 3. **Caught** — the snapshot marks the cousin as questioned → that player speaks or types → `POST /excuse` with the talk so far → Transcribe → Bedrock returns `{ done, believed, reply }` → Polly speaks the reply → guest sends `answer` → host applies it. The night goes on for the others; alone, it waits. Not believed: that cousin is in bed and watches the rest. The adult who caught them waits during questioning.
 4. **Game end** — host posts the event log (capped, ≤ 200 entries) and names → Bedrock writes the diary → Polly narrates → S3 → DynamoDB result + leaderboard row → presigned links back to all players.
 5. **Leaderboard** — `GET /leaderboard` → query `LB#today`.
@@ -111,3 +114,29 @@ Fallbacks: if `/excuse` fails or takes > 6 s, Ammachi gives a random pre-made li
 - Lambda relay latency with 4 laptops in one room; cold start (send a warm-up message in the lobby).
 - Babylon.js frame rate with the Blender house on a mid-range laptop.
 - Mic access in Chrome and Edge over HTTPS.
+
+## 11. Resolution Roulette
+A phone game for 3 to 8 people at `/roulette/`. Unlike Don't Wake Appachan, the server runs the game: a host's browser could read the authors, and phones lock.
+
+| Where | What |
+|---|---|
+| `shared/roulette/game.ts` | the rules: draw, guessing, scoring, sealing, and `viewFor`, which decides what each player may know |
+| `shared/roulette/server.ts` | rooms, reconnecting by token, and the tin; needs only a `Store` |
+| `shared/roulette/host.ts` | Appachan's lines, his decoy resolutions, and the OpenRouter call for prophecies |
+| `infra/lambda/roulette.ts` | the same game on API Gateway WebSocket, Lambda and DynamoDB |
+| `web/tools/roulette-dev.ts` | the same game inside `npm run dev`, with rooms and tins kept in `node_modules/.cache/roulette.json` |
+
+- **Secrets:** the author and the private resolutions leave the server only at the reveal and at the opening. Authors are told to guess too, so nobody stands out.
+- **Decoys:** with three players a draw without self-picks has two outcomes, so knowing your own gives away the rest. Appachan adds two resolutions of his own (one when four or more play).
+- **Scoring:** 1 for who it is for, 2 for who wrote it, and the author gets 1 for each person fooled. Once a round a player can swear on a guess: right about the writer pays 4, wrong gives the writer 2.
+- **Rounds:** names can be drawn up to three times (`MAX_HANDS`) before sealing. Scores carry on, every slip goes into the same tin, and people can join while the scores are up.
+- **Races:** each change is written only if the room's `version` has not moved, and tried again if it has.
+- **Deadlines:** Lambda has no timers. Phones send `poke` when time is up, and the server checks its own clock. Just before that, each phone sends whatever was typed or picked. Guesses and verdicts carry the slip's number, so a late one cannot land on the next slip. An answer stays up for a minute at most, so a missing host does not stop the game.
+- **The tin:** `Capsules` is a separate table, kept when the stack is deleted, with point-in-time recovery. It opens at midnight, Indian time, as the next 1 January begins (`seasonOf`). Then people unfold the slips one by one and can promise to check on each other. The link holds a 128-bit id and is the only key, so treat it as a secret.
+
+**Turning it on:** `cdk deploy` prints `RouletteWsUrl`; set it as `VITE_ROULETTE_WS_URL` in Amplify. For AI prophecies, store the OpenRouter key as a SecureString in Parameter Store, in the stack's region, named `/family-games/openrouter-key`. Never put it in a `VITE_` variable: those are public. Without a key the game uses its own prophecies.
+
+## 12. Chrillion
+A Christmas game at `/chrillion/`, for one person or up to eight: the rarer a true answer, the higher your star climbs. The page is in `web/src/chrillion`, the shared rules, judge and rooms in `shared/chrillion`, and its own AWS stack in `chrillion/infra`. [chrillion/README.md](chrillion/README.md) covers scoring, the judge and deploying.
+
+An AI on OpenRouter judges answers that are not on a question's list. The key is the one Resolution Roulette uses (§11). The stack is still called `KrisKrill`, the game's first name, so that its live addresses in `web/.env.production` do not change.

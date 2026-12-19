@@ -43,7 +43,7 @@ function standard(scene: Scene, cache: Map<string, StandardMaterial>, source: PB
   if (cached) return cached;
   const m = new StandardMaterial(source.name, scene);
   m.specularColor = new Color3(0.04, 0.04, 0.04);
-  m.maxSimultaneousLights = 8;
+  m.maxSimultaneousLights = 10;
   m.backFaceCulling = source.backFaceCulling;
   m.twoSidedLighting = !source.backFaceCulling;
   if (source.name === 'Glow') {

@@ -23,17 +23,17 @@ export const CONFIG = {
   events: { first: 45, minGap: 30, maxGap: 55, catGap: 35 },
   cover: { fan: 0.9, powerCut: 1.15, loud: 0.5, rain: 0.55 }, // multiplier on how well you are heard
   chappal: { distance: 5, loudness: 0.85 },
-  kunjumon: { notice: 3.5, patience: 6, speed: 1.6, yell: 0.95 },
   objects: { count: 6, creakyDoors: 3, reach: 0.55 },
-  candle: { range: 9, intensity: 1.7 },
+  candle: { range: 9, intensity: 1.7, friendRange: 7, friendIntensity: 1.2 },
   round: { seconds: 600 }, // midnight to the 5 am rooster
   interact: { reach: 1.3, tins: 5 },
   cake: { carryNoiseBoost: 1.8, smellRange: 6 },
   excuse: { seconds: 90 }, // playing together, a cousin who never answers is sent to bed
   net: { sendEvery: 0.1, maxStep: 4, silence: 1.5 }, // seconds between updates; furthest believable move; when a guest counts as idle
   cousinColors: ['#c9303a', '#2a5aa8', '#e8b04b', '#6a4a8a'], // the others' shirts and map dots, by place in the room
+  light: { delay: 0.7, litSight: 8, darkSight: 2.4 }, // seconds to reach a switch; how far an adult sees you in a lit room, and in the dark with your lamp off
   breath: { range: 2.2, seconds: 5, maxNoise: 0.08, snoreMin: 0.14, snoreMax: 0.3, snoreSeconds: 1.6 },
-  clank: { snack: 0.4, openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },
+  clank: { fuse: 0.3, snack: 0.4, openTin: 0.35, takeKey: 0.12, unlock: 0.25, seconds: 0.6 },
   mic: {
     calibrationSeconds: 3,
     marginDb: 10,       // this far above room silence counts as nothing (lets whispers through)

@@ -24,8 +24,6 @@
   "aunty-stir": { "style": "aunty", "lines": ["What was that sound?", "Not again. Who is up?"] },
   "aunty-search": { "style": "aunty", "lines": ["Who is walking around at this hour?", "Children! Are you in bed?"] },
   "aunty-chase": { "style": "aunty", "lines": ["Stop running in the house!", "I saw you! Come here this minute!"] },
-  "kunjumon-beg": { "style": "kid", "lines": ["Cake! Give me some, or I will shout!", "I want cake! I will tell Grandma!"] },
-  "kunjumon-yell": { "style": "kid", "lines": ["Grandma! They have the cake!", "Grandma! Come quickly!"] },
   "cousin-near": { "style": "whisper", "lines": ["Shh! Do not breathe.", "Someone is coming. Stay still.", "Quiet, quiet. They are right there."] },
   "cousin-cake": { "style": "whisper", "lines": ["I got the cake! Now, back to the gate.", "It smells so good. Go, go, go!"] }
 }

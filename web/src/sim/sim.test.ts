@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../../shared/protocol';
 import { CONFIG } from '../config';
-import { at, BEDS, DOG_MAT, FURNITURE, HOUSE_MAP, KUNJUMON_START, PLAYER_START, STAIRS, circleFits, climb, findPath, heightAt, inSight, isBlocked, levelOf, moveCircle, wallsBetween } from './grid';
+import { at, BEDS, DOG_MAT, FURNITURE, HOUSE_MAP, PLAYER_START, STAIRS, circleFits, climb, findPath, heightAt, inSight, isBlocked, levelOf, moveCircle, wallsBetween } from './grid';
 import { heardAt } from './noise';
-import { HIDE_SPOTS, KEY_SPOTS, TIN_SPOTS } from './spots';
+import { HIDE_SPOTS, KEY_SPOT, TIN_SPOTS } from './spots';
 
 const r = CONFIG.player.radius;
 
@@ -20,7 +20,6 @@ describe('the compound', () => {
   it('has every bed, mat and start on open floor', () => {
     for (const bed of Object.values(BEDS)) expect(circleFits(bed.floor, CONFIG.adult.radius)).toBe(true);
     expect(circleFits(DOG_MAT, 0.3)).toBe(true);
-    expect(circleFits(KUNJUMON_START, 0.3)).toBe(true);
     expect(FURNITURE.length).toBeGreaterThan(20);
   });
 
@@ -31,7 +30,7 @@ describe('the compound', () => {
   });
 
   it('lets a path run from the gate to every spot and bed, up the stairs', () => {
-    for (const spot of [...HIDE_SPOTS, ...TIN_SPOTS, ...KEY_SPOTS]) {
+    for (const spot of [...HIDE_SPOTS, ...TIN_SPOTS, KEY_SPOT]) {
       const path = findPath(PLAYER_START, spot.pos, r);
       expect(path.length, spot.id).toBeGreaterThan(0);
     }

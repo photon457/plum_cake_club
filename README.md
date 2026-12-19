@@ -24,7 +24,7 @@ Mouse look · WASD move · Shift sneak · E use / hide / take · F throw a chapp
 
 - Two-floor tharavadu, yard, village, paddy, canal, church and temple, all authored in Blender (`web/tools/*.py`) and exported as GLB.
 - Candle-lit dynamic lighting, moon shadows, fireflies, rain, dawn light.
-- Family AI (Appachan, Ammachi, Uncle, Aunty), Kuttan the dog, Kunjumon, Pinky the cat, random events (carol singers, power cut, bells, rain, Gulf call, the cake being moved).
+- Family AI (Appachan, Ammachi, Uncle, Aunty), Kuttan the dog, Pinky the cat, random events (carol singers, power cut, bells, rain, Gulf call, the cake being moved).
 - Items: chappals (throw to distract), coconut-oil can (silences a creaky door), chicken bone (keeps Kuttan busy), snack jars (bonus points, but crunchy).
 - Hide in cupboards and under tables; hold your breath, or **snore softly into the mic** to send a searching adult back to bed.
 - Character customisation on the title screen (saved in the browser; `shared/appearance.ts`).

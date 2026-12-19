@@ -4,96 +4,166 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Don't Wake Appachan</title>
+  <title>Family Games: Christmas games for the whole family</title>
+  <meta name="description" content="Christmas games your whole family can play together in the browser, wherever everyone is tonight. Play Don't Wake Appachan, Resolution Roulette and Chrillion." />
+  <meta property="og:title" content="Family Games" />
+  <meta property="og:description" content="Christmas games your whole family can play together, wherever everyone is tonight." />
+  <meta property="og:image" content="/assets/landing/og-image.jpg" />
+  <meta name="theme-color" content="#4d060b" />
+  <link rel="icon" href="/assets/landing/moon.webp" type="image/webp" />
+  <link rel="preload" as="image" href="/assets/landing/appachan.webp" fetchpriority="high" />
+  <link rel="stylesheet" href="/src/landing/landing.css" />
 </head>
 
 <body>
-  <canvas id="game"></canvas>
-  <div id="hud" hidden>
-    <p class="top"><strong id="clock"></strong> · <span id="goal"></span></p>
-    <div class="meter"><span>Your noise</span><i><b id="noise"></b></i></div>
-    <div class="meter" id="row-appachan"><span>Appachan <em id="state-appachan"></em></span><i><b class="wake"
-          id="wake-appachan"></b></i></div>
-    <div class="meter" id="row-ammachi"><span>Ammachi <em id="state-ammachi"></em></span><i><b class="wake"
-          id="wake-ammachi"></b></i></div>
-    <div class="meter" id="row-uncle"><span>Uncle <em id="state-uncle"></em></span><i><b class="wake"
-          id="wake-uncle"></b></i></div>
-    <div class="meter" id="row-aunty"><span>Aunty <em id="state-aunty"></em></span><i><b class="wake"
-          id="wake-aunty"></b></i></div>
-    <div class="meter" id="row-kuttan"><span>Kuttan <em id="state-kuttan"></em></span><i><b class="wake"
-          id="wake-kuttan"></b></i></div>
-    <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
-    <p id="cousins"></p>
-    <p id="items"></p>
-    <p>Mouse look · WASD move · Shift sneak · E use / hide / take · F throw chappal (<span id="chappals"></span>)<br />V /
-      wheel zoom · Q R turn · M mute · N noise · Esc frees mouse<br />Hiding with someone close: stay silent, or snore softly (a steady hum) to send them back to bed.</p>
-  </div>
-  <canvas id="map"></canvas>
-  <div id="mouse-hint" hidden>Click to look around with the mouse</div>
-  <div id="bottom">
-    <div id="subtitle"></div>
-    <div id="toast"></div>
-    <div id="prompt"></div>
-  </div>
-  <div id="overlay">
-    <h1 id="title">Don't Wake Appachan</h1>
-      <p id="message">It is Christmas Eve and you are outside Appachan and Ammachi's old tharavadu with a candle. The
-        plum cake is upstairs. Sneak in, take it, and bring it back to the gate before the rooster crows. Your
-        microphone is your noise meter. Only a spoken excuse, if you are caught, may leave this laptop to be judged.
-        Headphones are best.</p>
-      <div id="diary" hidden>
-        <h2>Appachan's Diary</h2>
-        <p id="diary-text"></p>
-        <button id="read-diary">Read it aloud</button>
+  <a class="skip" href="#games">Skip to the games</a>
+
+  <header class="nav">
+    <a class="nav-name" href="/">Family Games</a>
+    <nav aria-label="Main">
+      <a href="#games">Games</a>
+      <a href="#how">How to play</a>
+      <a href="#join">Join a room</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hello">
+      <canvas class="snow" aria-hidden="true"></canvas>
+      <div class="sky" aria-hidden="true">
+        <img class="moon" src="/assets/landing/moon.webp" width="480" height="480" alt="" />
+        <div class="away"><div class="glide"><picture>
+          <!-- no flying sleigh on phones and tablets, so they do not download it either; same test as in landing.css -->
+          <source media="(max-width: 760px), (max-aspect-ratio: 1/1), (pointer: coarse)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+          <img class="sleigh" src="/assets/landing/sleigh.webp" width="900" height="352" alt="" />
+        </picture></div></div>
       </div>
-      <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
-      <details id="look-panel"><summary>Customise your cousin</summary><div id="look"></div></details>
-      <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
-      <label id="night-row">Night
-        <select id="difficulty">
-          <option value="easy">Easy: only the grandparents</option>
-          <option value="normal" selected>Normal: the whole family</option>
-        </select>
-      </label>
-      <label>Graphics
-        <select id="quality">
-          <option value="low">Low: older laptops</option>
-          <option value="medium" selected>Medium</option>
-          <option value="high">High: sharper candle shadows</option>
-        </select>
-      </label>
-      <button id="useMic" disabled>Play with microphone</button>
-      <button id="useKeys" disabled>Play without microphone</button>
-      <div id="friends" hidden>
-        <p>Up to four cousins can sneak in together, each on their own laptop.</p>
-        <button id="host">Host a game</button>
-        or <input id="code" maxlength="4" size="6" autocomplete="off" placeholder="Code" aria-label="Room code" /> <button id="join">Join</button>
+      <div class="hero-text">
+        <h1 id="hello"><span>Merry</span> <span>Christmas</span></h1>
+        <p>Games for the whole family to play together, wherever everyone is tonight.</p>
+        <a class="button" href="#games">See the games</a>
       </div>
-      <p id="room" role="status"></p>
-  </div>
-  <div id="film" hidden>
-    <div class="bar"></div>
-    <div id="film-text"><p id="film-caption"></p><p id="film-small"></p></div>
-    <div class="bar bottom"></div>
-    <button id="film-skip">Skip ▸</button>
-  </div>
-  <div id="excuse" hidden>
-    <h2>Ammachi: “Enthaa ivide?”</h2>
-    <p>What are you doing here? <strong id="excuse-timer"></strong></p>
-    <p id="excuse-hint"></p>
-    <div id="excuse-answers">
-      <input id="excuse-text" maxlength="120" autocomplete="off" placeholder="Ammachi, I was only…" />
-      <button id="excuse-send">Say it</button>
+      <img class="appachan" src="/assets/landing/appachan.webp" width="1150" height="1227"
+        alt="A felt grandfather with a big white moustache and gold glasses, in a red Santa coat and a Kerala mundu. He holds a plum cake and a small Christmas tree." />
+    </section>
+
+    <section class="night" id="games" aria-labelledby="night-title">
+      <div class="stage">
+        <div class="room" aria-hidden="true">
+          <img class="asleep" src="/assets/landing/bedroom.webp" width="2200" height="1150" alt="" loading="lazy" />
+          <img class="awake" src="/assets/landing/bedroom-awake.webp" width="2200" height="1150" alt="" loading="lazy" />
+          <div class="cousin"><img src="/assets/landing/cousin-a.webp" width="700" height="778" alt="" loading="lazy" /><img src="/assets/landing/cousin-b.webp" width="700" height="778" alt="" loading="lazy" /></div>
+        </div>
+        <div class="night-text">
+          <h2 id="night-title">Don’t Wake Appachan</h2>
+          <p>Steal the plum cake from your grandfather’s house at midnight. Your real microphone is listening, so if you laugh, he wakes up.</p>
+          <a class="button" href="/appachan/">Play now</a>
+          <p class="needs">You need a laptop or computer to play this one.</p>
+        </div>
+        <p class="hint" aria-hidden="true"><span class="hint-soft">Scroll softly. He’s a light sleeper.</span><span class="hint-loud">Too loud! Freeze.</span></p>
+      </div>
+    </section>
+
+    <section class="resolve" id="roulette" aria-labelledby="resolve-title">
+      <div class="tin" data-lid="off" aria-hidden="true">
+        <img src="/assets/landing/tin.webp" width="900" height="900" alt="" loading="lazy" />
+        <div class="slips"></div>
+        <img class="tin-front" src="/assets/landing/tin.webp" width="900" height="900" alt="" loading="lazy" />
+      </div>
       <div>
-        <button data-excuse="I came to drink water">“Water”</button>
-        <button data-excuse="I need the bathroom">“Bathroom”</button>
-        <button data-excuse="I wanted to see the Christmas star">“The star”</button>
-        <button data-excuse="I was looking for the cake">“The cake”</button>
+        <h2 id="resolve-title">Resolution Roulette</h2>
+        <p>Write a New Year resolution for a friend and guess who wrote yours. Then everything goes into a biscuit tin, sealed until New Year’s Day.</p>
+        <a class="button" href="/roulette/">Play now</a>
+        <p class="players">For 3 to 8 people, each on their own phone.</p>
       </div>
-    </div>
-    <p id="excuse-reply"></p>
-  </div>
-  <script type="module" src="/src/main.ts"></script>
+    </section>
+
+    <section class="chrillion" id="chrillion" aria-labelledby="chrillion-title">
+      <div>
+        <h2 id="chrillion-title">Chrillion</h2>
+        <p>Seven Christmas questions, 25 seconds each. The fewer people who would think of your answer, the higher your star climbs: past the rooftops, past Santa, all the way to the Christmas Star.</p>
+        <a class="button" href="/chrillion/">Play now</a>
+        <p class="players">A new climb every day on your own, or race your friends with an invite link.</p>
+      </div>
+      <div class="treetop" aria-hidden="true">
+        <img class="flyer" src="/assets/chrillion/climber.webp" width="360" height="360" alt="" loading="lazy" />
+        <img class="tree" src="/assets/chrillion/treetop.webp" width="900" height="1225" alt="" loading="lazy" />
+      </div>
+    </section>
+
+    <section class="soon" aria-labelledby="soon-title">
+      <h2 id="soon-title">Four more are on the way</h2>
+      <div class="garland" aria-hidden="true"></div>
+      <ul class="ornaments">
+        <li>
+          <div class="hang"><img src="/assets/landing/chimney.webp" alt="" loading="lazy" /></div>
+          <h3>Down the Chimney</h3>
+          <p>Give the answer nobody else thinks of. Every point drops you further down.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/baubles.webp" alt="" loading="lazy" /></div>
+          <h3>Find the Grinch</h3>
+          <p>Everyone knows the secret word except one. Give a clue, then vote out the bluffer.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/clock.webp" alt="" loading="lazy" /></div>
+          <h3>Blind Countdown</h3>
+          <p>The clock loses its hands. Tap at exactly zero and ignore the fake countdowns.</p>
+        </li>
+        <li>
+          <div class="hang"><img src="/assets/landing/lantern.webp" alt="" loading="lazy" /></div>
+          <h3>Midnight Heist</h3>
+          <p>A second night and a bigger house. Appachan has learned a few things.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div>
+        <h2 id="how-title">How to play Don’t Wake Appachan</h2>
+        <ol>
+          <li><h3>Open a room</h3><p>One of you creates it and sends the four-letter code to the family group.</p></li>
+          <li><h3>Turn on your microphones</h3><p>The game measures how loud you are. It only sends a recording if you get caught and have to say your excuse.</p></li>
+          <li><h3>Get the cake out of the gate</h3><p>Sneak, hide and whisper. You can play on your own or with up to three others.</p></li>
+        </ol>
+      </div>
+      <form class="join" id="join" action="/appachan/" novalidate>
+        <h2>Got a room code?</h2>
+        <label for="code">Type the letters you were sent</label>
+        <div class="join-row">
+          <input id="code" name="join" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
+          <button class="button">Join the room</button>
+        </div>
+        <p id="code-help" role="status">Four letters open Don’t Wake Appachan, on a laptop. Five open Resolution Roulette, on your phone. Chrillion codes go in on <a href="/chrillion/">its own page</a>.</p>
+      </form>
+    </section>
+
+    <section class="newyear" id="new-year" aria-labelledby="newyear-title">
+      <canvas class="sparks" aria-hidden="true"></canvas>
+      <div class="newyear-text">
+        <h2 id="newyear-title">The next year is on a short fuse</h2>
+        <p class="newyear-note">Midnight on 31 December, Indian time.</p>
+        <p class="sr-only" id="newyear-left" role="timer"></p>
+        <div class="count" aria-hidden="true"></div>
+      </div>
+      <svg class="fuse" aria-hidden="true">
+        <defs><mask id="unburnt" maskUnits="userSpaceOnUse"><path class="fuse-left" /></mask></defs>
+        <path class="fuse-ash" />
+        <g mask="url(#unburnt)"><path class="fuse-cord" /><path class="fuse-twist" /></g>
+      </svg>
+      <div class="launch" aria-hidden="true">
+        <img class="rocket" src="/assets/landing/rocket.webp" width="360" height="720" alt="" loading="lazy" />
+        <img class="bottle" src="/assets/landing/bottle.webp" width="360" height="720" alt="" loading="lazy" />
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="wish">Happy Christmas from Kerala</p>
+    <p>Go and call your grandparents.</p>
+  </footer>
+
+  <script type="module" src="/src/landing/main.ts"></script>
 </body>
 
 </html>

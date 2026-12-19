@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Game, type Input, type Spot, choiceAt, createGame, scoreOf, stepGame } from './game';
-import { PLAYER_START, findPath } from './grid';
+import { HIDE_SPOTS, KEY_SPOT, PICKUPS, TIN_SPOTS, type Game, type Input, type Spot, choiceAt, createGame, scoreOf, stepGame } from './game';
+import { BEDS, PLAYER_START, distance, findPath, levelOf } from './grid';
 
 const still: Input = { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 };
 const press = (g: Game) => stepGame(g, { ...still, interact: true }, 1 / 60);
@@ -16,7 +16,7 @@ const beside = (spot: Spot) => {
 
 describe('cake hunt', () => {
   it('can reach every spot', () => {
-    for (const spot of [...HIDE_SPOTS, ...TIN_SPOTS, ...KEY_SPOTS]) {
+    for (const spot of [...HIDE_SPOTS, ...TIN_SPOTS, KEY_SPOT]) {
       const p = beside(spot);
       expect(Math.hypot(p.x - spot.pos.x, p.y - spot.pos.y), spot.id).toBeLessThanOrEqual(CONFIG.interact.reach);
     }
@@ -37,7 +37,7 @@ describe('cake hunt', () => {
     g.me.pos = beside(tin.spot);
     press(g);
     expect(g.me.hasCake).toBe(false);
-    g.me.pos = beside(g.key);
+    g.me.pos = beside(KEY_SPOT);
     press(g);
     expect(g.hasKey).toBe(true);
     g.me.pos = beside(tin.spot);
@@ -48,8 +48,21 @@ describe('cake hunt', () => {
     expect(g.over?.win).toBe(true);
   });
 
-  it('always keeps the cake upstairs', () => {
-    for (let seed = 0; seed < 60; seed++) expect(createGame(seed).tins.find((t) => t.hasCake)!.spot.upstairs).toBe(true);
+  it('puts the cake on either floor', () => {
+    const floors = new Set(Array.from({ length: 60 }, (_, seed) => levelOf(createGame(seed).tins.find((t) => t.hasCake)!.spot.pos)));
+    expect([...floors].sort()).toEqual([0, 1]);
+  });
+
+  it('always has the key under the pillow, with nothing else in the way', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const g = createGame(seed);
+      g.me.pos = beside(KEY_SPOT);
+      expect(choiceAt(g, g.me)?.label).toContain('pillow');
+      press(g);
+      expect(g.hasKey).toBe(true);
+    }
+    const beds = [BEDS.appachan.lie, BEDS.ammachi.lie];
+    for (const s of [...TIN_SPOTS, ...PICKUPS]) for (const b of beds) expect(distance(s.pos, b), s.id).toBeGreaterThan(2);
   });
 
   it('is lost at dawn', () => {

@@ -2,7 +2,7 @@
 import { App, CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import { CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage, type CfnStage } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
-import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, Table, type TableProps } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
@@ -87,6 +87,25 @@ class AppachanStack extends Stack {
     // A full room sends about 40 messages a second.
     const stage = new WebSocketStage(this, 'Live', { webSocketApi: sockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 200, burstLimit: 200 } });
 
+    // Resolution Roulette: its own rooms, its own socket, and tins that must outlive their rooms.
+    const tables = (id: string, options: Partial<TableProps>) => new Table(this, id, {
+      partitionKey: { name: 'pk', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, ...options,
+    });
+    const games = tables('RouletteRooms', { timeToLiveAttribute: 'ttl', removalPolicy: RemovalPolicy.DESTROY });
+    const capsules = tables('Capsules', { removalPolicy: RemovalPolicy.RETAIN, deletionProtection: true, pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true } });
+    const KEY = '/family-games/openrouter-key';
+    const roulette = lambda('roulette', { ROOMS: games.tableName, CAPSULES: capsules.tableName, KEY_PARAMETER: KEY });
+    games.grantReadWriteData(roulette);
+    capsules.grantReadWriteData(roulette);
+    roulette.addToRolePolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter${KEY}`] }));
+    const play = (id: string) => ({ integration: new WebSocketLambdaIntegration(id, roulette) });
+    const rouletteSockets = new WebSocketApi(this, 'RouletteSockets', {
+      connectRouteOptions: play('RouletteConnect'), disconnectRouteOptions: play('RouletteDisconnect'), defaultRouteOptions: play('RouletteMessage'),
+    });
+    rouletteSockets.grantManageConnections(roulette);
+    const rouletteStage = new WebSocketStage(this, 'RouletteLive', { webSocketApi: rouletteSockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 50, burstLimit: 100 } });
+
+    new CfnOutput(this, 'RouletteWsUrl', { value: rouletteStage.url });
     new CfnOutput(this, 'WsUrl', { value: stage.url });
     new CfnOutput(this, 'ApiUrl', { value: api.apiEndpoint });
   }

@@ -63,7 +63,7 @@ function start(g: Game, type: GameEventType) {
     }
     case 'cakeMoved': {
       const tin = g.tins.find((t) => t.hasCake && !t.opened);
-      const free = TIN_SPOTS.filter((s) => s.upstairs && !g.tins.some((t) => t.spot.id === s.id));
+      const free = TIN_SPOTS.filter((s) => !g.tins.some((t) => t.spot.id === s.id));
       if (!tin || !free.length) return;
       tin.spot = free[Math.floor(g.random() * free.length)];
       alertTo(family('ammachi')!, tin.spot.pos);

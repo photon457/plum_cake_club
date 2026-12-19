@@ -27,7 +27,8 @@ import { FUSE } from '../sim/spots';
 import { type Adult, isAwake } from '../sim/family';
 import { type Game, type Pickup, carrier, tensionOf } from '../sim/game';
 import { ease } from '../net/mirror';
-import { BEDS, DOG_MAT, OFFSET, ROOMS, at, heightAt, levelOf, sightDistance, toWorld } from '../sim/grid';
+import { BEDS, DOG_MAT, OFFSET, ROOMS, at, distance, heightAt, levelOf, shiftLevel, sightDistance, toWorld } from '../sim/grid';
+import { ROOFS } from '../sim/layout';
 import type { NoisyKind } from '../sim/objects';
 import { buildAnimal, buildPerson, type Who } from './art/characters';
 import { createKit } from './art/kit';
@@ -68,7 +69,8 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   const { box, paint } = kit;
   const models = await loadModels(scene, onProgress);
 
-  // Lights, kept to eight so every material can use all of them: sky, moon, candle, four torches, one lamp.
+  // Lights, kept to ten so every material can use all of them: sky, moon, candle, two torches, and from below
+  // the pooja lamp, two room lights and two for the other cousins' lamps: ten, the most a material takes (see maxSimultaneousLights).
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
   sky.diffuse = new Color3(0.45, 0.52, 0.85);
   sky.groundColor = new Color3(0.16, 0.13, 0.15);
@@ -87,8 +89,9 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   pooja.diffuse = new Color3(1, 0.62, 0.25);
   pooja.range = 7;
   pooja.intensity = 0.8;
-  const torches = ['appachan', 'ammachi', 'uncle', 'aunty'].map((id) => {
-    const light = new SpotLight(`torch-${id}`, Vector3.Zero(), new Vector3(1, -0.2, 0), 1.5, 2, scene);
+  // Shared by whichever awake adults are nearest; the rest still show their beam on the floor.
+  const torches = [0, 1].map((i) => {
+    const light = new SpotLight(`torch-${i}`, Vector3.Zero(), new Vector3(1, -0.2, 0), 1.5, 2, scene);
     light.diffuse = new Color3(1, 0.92, 0.7);
     light.range = 9;
     light.intensity = 0;
@@ -113,6 +116,15 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
     const light = new PointLight(`room-${i}`, Vector3.Zero(), scene);
     light.diffuse = new Color3(1, 0.88, 0.62);
     light.range = 10;
+    light.intensity = 0;
+    return light;
+  });
+  // The other cousins' hand lamps. With three of them, the pooja lamp's light stands in for the third.
+  const friendLights = [0, 1].map((i) => {
+    const light = new PointLight(`friend-${i}`, Vector3.Zero(), scene);
+    light.diffuse = candle.diffuse;
+    light.specular = candle.specular;
+    light.range = CONFIG.candle.friendRange;
     light.intensity = 0;
     return light;
   });
@@ -178,7 +190,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   for (let i = 0; i < 8; i++) kidSpots.push([17.3 + i * 1.2, 32.2 + (i % 2) * 0.25]);
   for (let i = 0; i < 5; i++) kidSpots.push([18.0 + i * 1.6, 33.7 + (i % 2) * 0.2]);
   const kidLooks: Appearance[] = kidSpots.map((_, i) => ({
-    ...PRESETS.kunjumon,
+    ...PRESETS.kid,
     skin: SKIN_TONES[(i * 5) % SKIN_TONES.length],
     top: CLOTH_COLORS[(i * 4 + 1) % CLOTH_COLORS.length],
     bottom: CLOTH_COLORS[(i * 7 + 3) % CLOTH_COLORS.length],
@@ -188,7 +200,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
     extras: i % 3 === 0 ? ['santa'] : i % 3 === 1 ? ['flowers'] : [],
     height: 1.05 + ((i * 37) % 30) / 100,
   }));
-  const carolKids = kidLooks.map((look) => person('kunjumon', look));
+  const carolKids = kidLooks.map((look) => person('kid', look));
   carolKids.forEach((k) => k.root.setEnabled(false));
   // Star lanterns the kids hold up, and a big one on a pole. They glow, so the group reads in the dark.
   const lanternMaterial = new StandardMaterial('lantern', scene);
@@ -264,7 +276,6 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
       key,
     });
   };
-  const kunjumon = person('kunjumon');
   const family = { appachan: person('appachan'), ammachi: person('ammachi'), uncle: person('uncle'), aunty: person('aunty') };
   const dog = buildAnimal(models, 'dog');
   const cat = buildAnimal(models, 'cat');
@@ -276,7 +287,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   box(paint('#2a2d31'), 0.04, 0.5, 0.34, fuse.x - 0.85, 1.35, fuse.z);
   box(paint('#c8342c', 0.15), 0.07, 0.16, 0.08, fuse.x - 0.83, 1.42, fuse.z + 0.06);
   box(paint('#4be36a', 0.9), 0.04, 0.05, 0.05, fuse.x - 0.84, 1.22, fuse.z - 0.1);
-  const peopleMeshes = () => [...player.meshes, ...Object.values(family).flatMap((f) => f.meshes), ...kunjumon.meshes, ...dog.root.getChildMeshes() as Mesh[], ...cat.root.getChildMeshes() as Mesh[]];
+  const peopleMeshes = () => [...player.meshes, ...Object.values(family).flatMap((f) => f.meshes), ...dog.root.getChildMeshes() as Mesh[], ...cat.root.getChildMeshes() as Mesh[]];
 
   const coneMaterial = new StandardMaterial('torchlight', scene);
   coneMaterial.diffuseColor = Color3.Black();
@@ -341,7 +352,9 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   let pickups: Game['pickups'] = [];
   let pickupMeshes: Mesh[] = [];
 
-  // Rain: streaks that fall around the camera while it is raining.
+  // Rain: streaks that fall around the camera while it is raining, but never under a roof.
+  const RAIN_TALL = 12;
+  const underRoof = (x: number, z: number) => ROOFS.some((r) => x > r.x1 && x < r.x2 && -z > r.y1 && -z < r.y2);
   const rainStreak = MeshBuilder.CreateBox('rain', { width: 0.012, height: 0.5, depth: 0.012 }, scene);
   const rainMaterial = new StandardMaterial('rain', scene);
   rainMaterial.disableLighting = true;
@@ -350,7 +363,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   rainMaterial.fogEnabled = false;
   rainStreak.material = rainMaterial;
   rainStreak.isVisible = false;
-  const drops = Array.from({ length: low ? 0 : 160 }, (_, i) => ({ mesh: rainStreak.createInstance(`rain${i}`), x: (Math.random() - 0.5) * 18, y: Math.random() * 9, z: (Math.random() - 0.5) * 18, v: 11 + Math.random() * 5 }));
+  const drops = Array.from({ length: low ? 0 : 320 }, (_, i) => ({ mesh: rainStreak.createInstance(`rain${i}`), x: (Math.random() - 0.5) * 18, y: Math.random() * RAIN_TALL, z: (Math.random() - 0.5) * 18, v: 11 + Math.random() * 5 }));
   drops.forEach((d) => { d.mesh.isPickable = false; d.mesh.setEnabled(false); });
   let rainAmount = 0;
   const nightFog = new Color3(0.025, 0.035, 0.07);
@@ -385,6 +398,7 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
       player.stand(me.x, me.z, heading, dt, self.hiding !== null, me.y);
       player.meshes.forEach((m) => (m.visibility = self.hiding ? 0.35 : 1));
       others.forEach((o) => o.model.root.setEnabled(false));
+      const friends: { at: Vector3; d: number }[] = []; // lit lamps on this floor
       state.cousins.forEach((cousin, i) => {
         if (cousin.id === self.id || cousin.out) return;
         const { model, shown } = otherCousin(i, cousin.look);
@@ -394,33 +408,44 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
         model.stand(p.x, p.z, shown.facing, dt, cousin.hiding !== null, p.y);
         model.flame!.setEnabled(cousin.lamp && !cousin.hiding);
         model.setLamp(cousin.lamp);
+        if (cousin.lamp && !cousin.hiding && levelOf(shown.pos) === here) {
+          const at = model.flame!;
+          at.computeWorldMatrix(true);
+          const hand = at.getAbsolutePosition().clone();
+          hand.y += 0.1;
+          friends.push({ at: hand, d: Math.hypot(p.x - me.x, p.z - me.z) });
+        }
       });
-      const kid = toWorld(state.kunjumon.pos);
-      kunjumon.stand(kid.x, kid.z, state.kunjumon.facing, dt, false, kid.y);
 
       for (const id of Object.keys(family) as Sleeper[]) {
         const model = family[id];
         const adult = state.adults.find((a) => a.id === id);
         model.root.setEnabled(!!adult);
         cones[id].setEnabled(!!adult && isAwake(adult));
-        const torch = torches[Object.keys(family).indexOf(id)];
-        torch.intensity = 0;
-        torch.range = 9;
-        torch.diffuse.set(1, 0.92, 0.7);
         if (!adult) continue;
         if (isAwake(adult)) {
           const p = toWorld(adult.pos);
           model.stand(p.x, p.z, adult.facing, dt, false, p.y);
           drawCone(cones[id], adult);
-          torch.position.set(p.x, p.y + 1.1, p.z);
-          torch.direction.set(Math.cos(adult.facing), -0.25, -Math.sin(adult.facing));
-          torch.intensity = 1.2;
         } else {
           const bed = BEDS[id];
           const lie = toWorld(bed.lie);
           model.sleep(lie.x, lie.z, lie.y + bed.height, clock, adult.state === 'stir');
         }
       }
+
+      const searching = state.adults.filter(isAwake)
+        .map((a) => ({ a, p: toWorld(a.pos), d: distance(shiftLevel(a.pos, levelOf(a.pos), here), self.pos) + (levelOf(a.pos) === here ? 0 : 50) }))
+        .sort((x, y) => x.d - y.d);
+      torches.forEach((torch, k) => {
+        const s = searching[k];
+        torch.intensity = s ? 1.2 : 0;
+        torch.range = 9;
+        torch.diffuse.set(1, 0.92, 0.7);
+        if (!s) return;
+        torch.position.set(s.p.x, s.p.y + 1.1, s.p.z);
+        torch.direction.set(Math.cos(s.a.facing), -0.25, -Math.sin(s.a.facing));
+      });
 
       const barking = state.dog.barking > 0;
       const woof = toWorld(state.dog.pos);
@@ -494,8 +519,10 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
         d.mesh.setEnabled(on);
         if (!on) continue;
         d.y -= d.v * dt;
-        if (d.y < 0) { d.y = 9; d.x = (Math.random() - 0.5) * 18; d.z = (Math.random() - 0.5) * 18; }
-        d.mesh.position.set(eye.x + d.x, eye.y - 3 + d.y, eye.z + d.z);
+        if (d.y < 0) { d.y += RAIN_TALL; d.x = (Math.random() - 0.5) * 18; d.z = (Math.random() - 0.5) * 18; }
+        const x = eye.x + d.x, z = eye.z + d.z;
+        d.mesh.isVisible = !underRoof(x, z) && Math.hypot(d.x, d.z) > 1.2; // one against the lens looks like a post
+        d.mesh.position.set(x, eye.y - 5 + d.y, z);
       }
 
       // Lights: the candle, power cuts and the poltergeist.
@@ -505,6 +532,16 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
       pooja.position.set(poojaAt.x, poojaAt.y, poojaAt.z);
       pooja.range = 7;
       pooja.intensity = (0.75 + Math.sin(clock * 7) * 0.06 + Math.sin(clock * 17.3) * 0.04) * flicker;
+      friends.sort((a, b) => a.d - b.d);
+      const friendShake = CONFIG.candle.friendIntensity * (0.94 + Math.sin(clock * 10.3) * 0.05 + Math.sin(clock * 21.1) * 0.04);
+      friendLights.forEach((light, k) => {
+        light.intensity = friends[k] ? friendShake : 0;
+        if (friends[k]) light.position.copyFrom(friends[k].at);
+      });
+      if (friends[2] && here === 0) { // the pooja room is upstairs, so its light is free down here
+        pooja.position.copyFrom(friends[2].at);
+        pooja.intensity = friendShake;
+      }
       const flame = player.flame!;
       flame.computeWorldMatrix(true);
       const hand = flame.getAbsolutePosition();

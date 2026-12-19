@@ -23,7 +23,7 @@ export const HAIR_STYLES: HairStyle[] = ['short', 'side', 'long', 'bun', 'curly'
 export const OUTFITS: Outfit[] = ['pants', 'mundu', 'lungi', 'skirt', 'saree'];
 export const EXTRAS: Extra[] = ['santa', 'glasses', 'moustache', 'beard', 'bindi', 'flowers', 'headband', 'shawl', 'chain'];
 
-export type PresetId = 'cousin' | 'appachan' | 'ammachi' | 'uncle' | 'aunty' | 'kunjumon';
+export type PresetId = 'cousin' | 'appachan' | 'ammachi' | 'uncle' | 'aunty' | 'kid';
 
 export const PRESETS: Record<PresetId, Appearance> = {
   cousin: { skin: '#c68a62', top: '#2fa89a', bottom: '#2b4a78', hair: '#17100c', accent: '#c9303a', hairStyle: 'short', outfit: 'pants', extras: ['santa'], height: 1.3, girth: 1 },
@@ -31,7 +31,7 @@ export const PRESETS: Record<PresetId, Appearance> = {
   ammachi: { skin: '#c99069', top: '#f6f3ec', bottom: '#f2eee2', hair: '#c9c9cf', accent: '#ecdca8', hairStyle: 'bun', outfit: 'saree', extras: ['glasses', 'chain'], height: 1.55, girth: 1 },
   uncle: { skin: '#a9714c', top: '#d9a441', bottom: '#2f5d8a', hair: '#15100d', accent: '#c7d9ea', hairStyle: 'side', outfit: 'lungi', extras: ['moustache', 'chain'], height: 1.8, girth: 1.18 },
   aunty: { skin: '#c28a66', top: '#a8467a', bottom: '#8d3765', hair: '#120d0b', accent: '#d8a0c0', hairStyle: 'bun', outfit: 'saree', extras: ['bindi', 'flowers', 'chain'], height: 1.62, girth: 1 },
-  kunjumon: { skin: '#cb946c', top: '#f0c02c', bottom: '#3f8a4a', hair: '#1a120d', accent: '#c9303a', hairStyle: 'curly', outfit: 'pants', extras: [], height: 1.0, girth: 1 },
+  kid: { skin: '#cb946c', top: '#f0c02c', bottom: '#3f8a4a', hair: '#1a120d', accent: '#c9303a', hairStyle: 'curly', outfit: 'pants', extras: [], height: 1.0, girth: 1 },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -39,39 +39,90 @@
   </div>
   <div id="overlay">
     <h1 id="title">Don't Wake Appachan</h1>
-      <p id="message">It is Christmas Eve and you are outside Appachan and Ammachi's old tharavadu with a candle. The
-        plum cake is upstairs. Sneak in, take it, and bring it back to the gate before the rooster crows. Your
-        microphone is your noise meter. Only a spoken excuse, if you are caught, may leave this laptop to be judged.
-        Headphones are best.</p>
+    <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
+
+    <section data-screen="home" hidden>
+      <p>It is Christmas Eve at Appachan's old tharavadu. Creep in, take the key from under his pillow, find the plum
+        cake, and get it back to the gate before the rooster crows.</p>
+      <button class="mode" data-go="solo">Single player<small>You against the whole house</small></button>
+      <button class="mode" data-go="multi" id="go-multi">Multiplayer<small>Up to four cousins, each on their own laptop</small></button>
+      <button class="quiet" data-go="look">Change your character</button>
+    </section>
+
+    <section data-screen="solo" hidden>
+      <h2>Single player</h2>
+      <div data-slot="night"></div>
+      <div data-slot="graphics"></div>
+      <button id="useMic">Play with microphone</button>
+      <button id="useKeys" class="quiet">Play without microphone</button>
+      <p class="small">Your microphone is your noise meter, so headphones are best. Only a spoken excuse, if you are
+        caught, may leave this laptop to be judged.</p>
+      <div class="links"><button class="link" data-go="home">Back</button><button class="link" data-go="look">Change your character</button></div>
+    </section>
+
+    <section data-screen="multi" hidden>
+      <h2>Multiplayer</h2>
+      <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="nickname" /></label>
+      <p id="name-hint" class="small">Enter your name to host or join.</p>
+      <button id="host" disabled>Host a game</button>
+      <form id="join-form">
+        <label>Room code from the host <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+        <button id="join" disabled>Join</button>
+      </form>
+      <div data-slot="graphics"></div>
+      <div class="links"><button class="link" data-go="home">Back</button><button class="link" data-go="look">Change your character</button></div>
+    </section>
+
+    <section data-screen="lobby" hidden>
+      <div id="room">
+        <p>Room code <strong id="room-code"></strong></p>
+        <button id="invite" class="quiet">Copy the invite link</button>
+      </div>
+      <h2 id="count" role="status"></h2>
+      <ul id="players"></ul>
+      <div data-slot="night"></div>
+      <button id="start">Start game</button>
+      <p id="waiting" role="status"></p>
+      <p id="mic-note" class="small" role="status"></p>
+      <div class="links"><button class="link" id="leave">Leave the room</button><button class="link" data-go="look">Change your character</button></div>
+    </section>
+
+    <section data-screen="look" hidden>
+      <h2>Your character</h2>
+      <div id="look"></div>
+      <button id="look-done">Done</button>
+    </section>
+
+    <section data-screen="end" hidden>
+      <p id="message"></p>
       <div id="diary" hidden>
         <h2>Appachan's Diary</h2>
         <p id="diary-text"></p>
         <button id="read-diary">Read it aloud</button>
       </div>
-      <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
-      <section id="look-panel"><h2>Your character</h2><div id="look"></div></section>
-      <label id="name-row">Your name <input id="name" maxlength="20" autocomplete="off" /></label>
+      <button id="again">Play again</button>
+      <button id="menu" class="quiet">Back to the menu</button>
+      <p id="end-note" role="status"></p>
+    </section>
+
+    <p id="note" role="status"></p>
+
+    <!-- Choices that appear on more than one screen; the script moves them to whichever is open. -->
+    <div hidden>
       <label id="night-row">Night
         <select id="difficulty">
           <option value="easy">Easy: only the grandparents</option>
           <option value="normal" selected>Normal: the whole family</option>
         </select>
       </label>
-      <label>Graphics
+      <label id="graphics-row">Graphics
         <select id="quality">
           <option value="low">Low: older laptops</option>
           <option value="medium" selected>Medium</option>
           <option value="high">High: sharper candle shadows</option>
         </select>
       </label>
-      <button id="useMic" disabled>Play with microphone</button>
-      <button id="useKeys" disabled>Play without microphone</button>
-      <div id="friends" hidden>
-        <p>Up to four cousins can sneak in together, each on their own laptop.</p>
-        <button id="host">Host a game</button>
-        or <input id="code" maxlength="4" size="6" autocomplete="off" placeholder="Code" aria-label="Room code" /> <button id="join">Join</button>
-      </div>
-      <p id="room" role="status"></p>
+    </div>
   </div>
   <div id="film" hidden>
     <div class="bar"></div>

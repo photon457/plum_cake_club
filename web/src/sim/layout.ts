@@ -15,6 +15,11 @@ export const STAIRS = { x: 28, y: 13, length: 6, width: 2 };
 export const SPAWN: Vec2 = { x: 21.5, y: 30.5 };
 export const GATE = { x: 20, y: 33, w: 4 };
 export const WIN_RADIUS = 3.6;
+/** What the roofs cover, eaves and all, in compound coordinates: the house and the verandah. Rain stays out of these. */
+export const ROOFS = [
+  { x1: HOUSE.x - 1, x2: HOUSE.x + HOUSE.w + 1, y1: HOUSE.y - 1, y2: HOUSE.y + HOUSE.h + 0.5 },
+  { x1: 9, x2: 35, y1: 21, y2: 25.5 },
+];
 export const FRONT_DOOR: Vec2 = { x: 21.5, y: 22.5 };
 
 /** A spot inside the house, as a grid position. */
@@ -88,8 +93,6 @@ export const BEDS: Record<Sleeper, { floor: Vec2; lie: Vec2; height: number }> =
   uncle: { floor: at(0, 15.5, 11.5), lie: at(0, 15.5, 12.5), height: 0.38 },
 };
 export const DOG_MAT: Vec2 = at(0, 22.5, 12.5);
-export const KUNJUMON_START: Vec2 = at(0, 8.5, 10.5);
-export const KUNJUMON_AREA = { x1: HOUSE.x + 1.5, x2: HOUSE.x + 17.5, y1: HOUSE.y + 8.5, y2: HOUSE.y + 12.5 };
 
 type Grid = string[][];
 const blank = (c: string): Grid => Array.from({ length: COMPOUND_H }, () => Array<string>(COMPOUND_W).fill(c));

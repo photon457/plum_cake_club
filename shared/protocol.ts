@@ -29,6 +29,7 @@ export type GuestMessage =
 export type HostMessage =
   | { type: 'snapshot'; tick: number; night: number; state: unknown }
   | { type: 'diary'; text: string }
+  | { type: 'lobby'; names: string[] }           // who is in the room, the host first
   | { type: 'intro' }                            // the host pressed play: everyone watches the opening film
   | { type: 'looks'; looks: Record<string, unknown> }; // how each cousin looks, by id
 

@@ -8,14 +8,13 @@ import { type Dog, createDog, updateDog } from './dog';
 import { type ActiveEvent, cover, updateEvents } from './events';
 import { type Adult, alertTo, canSee, createAdult, goHome, isAwake, updateAdult } from './family';
 import { BEDS, PLAYER_START, WIN_RADIUS, distance, isBlocked, levelOf, moveCircle, shiftLevel } from './grid';
-import { type Kunjumon, createKunjumon, updateKunjumon } from './kunjumon';
 import type { Noise } from './noise';
 import { ROOMS } from './grid';
 import { lightsOut, sightOf, updateLights } from './lights';
 import { NOISY, type NoisyObject, bump, placeObjects } from './objects';
-import { FUSE, HIDE_SPOTS, KEY_SPOTS, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
+import { FUSE, HIDE_SPOTS, KEY_SPOT, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
 
-export { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Pickup, type Spot };
+export { HIDE_SPOTS, KEY_SPOT, PICKUPS, TIN_SPOTS, type Pickup, type Spot };
 
 const JUNK = ['a sewing kit', 'some murukku', 'a pile of old bills', 'old buttons', 'dried chillies'];
 
@@ -63,7 +62,6 @@ export interface Game {
   cousins: Cousin[];    // everyone, the host first
   adults: Adult[];
   dog: Dog;
-  kunjumon: Kunjumon;
   cat: { pos: Vec2; left: number };
   objects: NoisyObject[];
   events: ActiveEvent[];
@@ -78,7 +76,6 @@ export interface Game {
   fuseOff: boolean;     // the main fuse is pulled: no lights, no fans
   pickups: Pickup[];
   tins: Tin[];
-  key: Spot;
   hasKey: boolean;
   clanks: { noise: Noise; left: number; by?: string }[];
   message: string;
@@ -118,11 +115,9 @@ export function rng(seed: number): () => number {
 export function createGame(seed: number, difficulty: Difficulty = 'normal'): Game {
   const random = rng(seed);
   const pull = <T>(pool: T[]) => pool.splice(Math.floor(random() * pool.length), 1)[0];
-  // The cake is always upstairs; the other tins are decoys anywhere in the house.
-  const upstairs = TIN_SPOTS.filter((s) => s.upstairs);
-  const cakeSpot = pull(upstairs);
-  const others = TIN_SPOTS.filter((s) => s !== cakeSpot);
-  const spots = [cakeSpot, ...Array.from({ length: CONFIG.interact.tins - 1 }, () => pull(others))];
+  // The first tin has the cake and the rest are decoys, all anywhere in the house.
+  const free = [...TIN_SPOTS];
+  const spots = Array.from({ length: CONFIG.interact.tins }, () => pull(free));
   let junk = 0;
 
   const adults = [
@@ -141,10 +136,8 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     cousins: [me],
     adults,
     dog: createDog(),
-    kunjumon: createKunjumon(),
     cat: { pos: { x: 0, y: 0 }, left: 0 },
     tins: spots.map((spot, i) => ({ spot, hasCake: i === 0, junk: i === 0 ? '' : JUNK[junk++ % JUNK.length], opened: false })),
-    key: KEY_SPOTS[Math.floor(random() * KEY_SPOTS.length)],
     objects: placeObjects(random),
     events: [],
     nextEvent: CONFIG.events.first,
@@ -159,8 +152,8 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     pickups: PICKUPS.map((p) => ({ ...p, taken: false })),
     hasKey: false,
     clanks: [],
-    message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate. L switches your lamp. The main fuse is outside, on the east wall.",
-    messageLeft: 7,
+    message: "Appachan's plum cake is somewhere in the house, and its key is under his pillow upstairs. L switches your lamp. The main fuse is outside, on the east wall.",
+    messageLeft: 8,
     over: null,
     log: [],
     say(message) {
@@ -217,13 +210,6 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
       g.say('Kuttan is happily chewing. He will not bark for a while.');
     });
   }
-  if (g.kunjumon.wanting > 0 && c.hasCake) {
-    add(g.kunjumon.pos, 'give Kunjumon a slice', () => {
-      g.kunjumon.fed = true;
-      g.kunjumon.wanting = 0;
-      g.say('Kunjumon is happy. One slice less to share.');
-    });
-  }
   for (const tin of g.tins) {
     if (tin.opened) continue;
     add(tin.spot.pos, `open the tin ${tin.spot.name}`, () => {
@@ -233,7 +219,7 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
         g.say(`Just ${tin.junk}.`);
       } else if (!g.hasKey) {
         clank(g, c, CONFIG.clank.takeKey, 'locked');
-        g.say('This tin is locked. It smells of plum cake! Find the key.');
+        g.say("This tin is locked. It smells of plum cake! The key is under Appachan's pillow.");
       } else {
         tin.opened = true;
         c.hasCake = true;
@@ -243,7 +229,7 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
     });
   }
   if (!g.hasKey) {
-    add(g.key.pos, `search ${g.key.name}`, () => {
+    add(KEY_SPOT.pos, `feel ${KEY_SPOT.name}`, () => {
       g.hasKey = true;
       clank(g, c, CONFIG.clank.takeKey, 'key');
       g.say(`${who(g, c)} found the key.`);
@@ -290,7 +276,6 @@ function dropCake(g: Game, c: Cousin) {
   g.tins.find((t) => t.hasCake)!.opened = false;
   g.alarmed = false;
   g.cakeChecked = false;
-  g.kunjumon.wanting = 0;
 }
 
 /** Out for the rest of the night. It is lost once nobody is left. */
@@ -383,6 +368,7 @@ export function walkCousin(c: Cousin, input: Input, dt: number): boolean {
 
 /** Takes a guest's word for where they are, unless it is impossible; then they are put back. */
 function followGuest(c: Cousin, input: GuestInput): boolean {
+  c.lamp = input.lamp; // even while hiding or just moved, so the others always see it as it is
   if (c.hiding || input.warp !== c.warp) return false;
   const here = shiftLevel(input.pos, levelOf(input.pos), levelOf(c.pos));
   if (isBlocked(input.pos.x, input.pos.y) || distance(here, c.pos) > CONFIG.net.maxStep) {
@@ -391,7 +377,6 @@ function followGuest(c: Cousin, input: GuestInput): boolean {
   }
   c.pos = { ...input.pos };
   c.facing = input.facing;
-  c.lamp = input.lamp;
   return input.moving;
 }
 
@@ -428,7 +413,6 @@ export function stepGame(g: Game, input: Input, dt: number, guests: Record<strin
   const own = new Map(g.cousins.filter(isActiveCousin).map((c) => [c, act(g, c, inputOf(c), dt)]));
 
   updateEvents(g, dt);
-  updateKunjumon(g, dt);
 
   g.clanks = g.clanks.filter((c) => (c.left -= dt) > 0);
   for (const c of g.cousins) c.loudness = Math.max(own.get(c) ?? 0, ...g.clanks.filter((k) => k.by === c.id).map((k) => k.noise.loudness));
@@ -512,6 +496,6 @@ export function tensionOf(g: Game, c: Cousin): number {
 /** 0..1: how strongly you can smell the cake. */
 export function smell(g: Game, c: Cousin): number {
   const tin = g.tins.find((t) => t.hasCake && !t.opened);
-  if (!tin || levelOf(tin.spot.pos) !== levelOf(c.pos)) return tin ? 0.05 * Number(levelOf(c.pos) === 0) : 0;
+  if (!tin || levelOf(tin.spot.pos) !== levelOf(c.pos)) return tin ? 0.05 : 0; // only a trace from the other floor
   return Math.max(0, 1 - distance(c.pos, tin.spot.pos) / CONFIG.cake.smellRange);
 }

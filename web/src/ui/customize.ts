@@ -1,5 +1,5 @@
-// The "who are you" screen: pick a look from the shared palettes. Saved in this browser and shown live on the title screen.
-import { type Appearance, CLOTH_COLORS, EXTRAS, HAIR_COLORS, HAIR_STYLES, OUTFITS, PRESETS, SKIN_TONES, cleanLook } from '../../../shared/appearance';
+// The "your character" screen: five choices, each shown live on the cousin beside it. Saved in this browser.
+import { type Appearance, type Extra, type HairStyle, type Outfit, PRESETS, SKIN_TONES, cleanLook } from '../../../shared/appearance';
 
 const KEY = 'appachan.look';
 
@@ -13,84 +13,82 @@ export function loadLook(): Appearance {
   return cleanLook(PRESETS.cousin);
 }
 
+const HAIR: [HairStyle, string][] = [['short', 'Short'], ['side', 'Side parting'], ['curly', 'Curly'], ['long', 'Long'], ['bun', 'Bun']];
+const CLOTHES: [Outfit, string][] = [['pants', 'Shirt and trousers'], ['mundu', 'Mundu'], ['lungi', 'Lungi'], ['skirt', 'Skirt'], ['saree', 'Saree']];
+const WEARING: [Extra | 'none', string][] = [
+  ['santa', 'Santa hat'], ['glasses', 'Glasses'], ['flowers', 'Flowers'], ['headband', 'Headband'], ['moustache', 'Moustache'], ['beard', 'Beard'], ['none', 'Nothing extra'],
+];
+/** Colours chosen to go together, so one tap dresses the whole cousin. */
+const SETS = [
+  { name: 'Teal and navy', top: '#2fa89a', bottom: '#2b4a78', accent: '#c9303a' },
+  { name: 'Red and cream', top: '#c9303a', bottom: '#f4f1e8', accent: '#e8b04b' },
+  { name: 'Gold and green', top: '#e8b04b', bottom: '#2a8a4a', accent: '#c9303a' },
+  { name: 'Blue and cream', top: '#2a5aa8', bottom: '#f4f1e8', accent: '#e8b04b' },
+  { name: 'Pink and purple', top: '#a8467a', bottom: '#6a4a8a', accent: '#e8b04b' },
+  { name: 'Cream and orange', top: '#f4f1e8', bottom: '#e8742a', accent: '#c9303a' },
+];
+
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
 export function createCustomizer(host: HTMLElement, onChange: (look: Appearance) => void) {
   let look = loadLook();
+  const updates: (() => void)[] = []; // each control shows the current look again after a change
   const change = (patch: Partial<Appearance>) => {
     look = cleanLook({ ...look, ...patch });
     try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* private mode: fine */ }
-    draw();
+    updates.forEach((update) => update());
     onChange(look);
   };
 
   const row = (label: string, ...content: HTMLElement[]) => {
     const r = document.createElement('div');
     r.className = 'row';
-    const name = document.createElement('span');
-    name.textContent = label;
-    r.append(name, ...content);
-    return r;
+    r.setAttribute('role', 'group');
+    r.setAttribute('aria-label', label);
+    r.append(Object.assign(document.createElement('span'), { textContent: label }), ...content);
+    host.append(r);
   };
 
-  const swatches = (label: string, colors: string[], current: string, set: (c: string) => void) =>
-    row(label, ...colors.map((color) => {
-      const b = document.createElement('button');
-      b.className = `swatch${color === current ? ' on' : ''}`;
-      b.style.background = color;
-      b.setAttribute('aria-label', `${label} ${color}`);
-      b.onclick = () => set(color);
+  /** One thing at a time, with a button either side to step through the list. */
+  const stepper = <T>(label: string, options: [T, string][], current: () => T, set: (value: T) => void) => {
+    const value = document.createElement('output');
+    const index = () => Math.max(0, options.findIndex(([o]) => o === current()));
+    const button = (by: number, name: string) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: `step ${by < 0 ? 'back' : 'next'}` });
+      b.setAttribute('aria-label', `${name} ${label.toLowerCase()}`);
+      b.onclick = () => set(options[(index() + by + options.length) % options.length][0]);
+      return b;
+    };
+    updates.push(() => { value.textContent = options[index()][1]; });
+    row(label, button(-1, 'Previous'), value, button(1, 'Next'));
+  };
+
+  const swatches = (label: string, options: { name: string; paint: string; on: () => boolean; set: () => void }[]) =>
+    row(label, ...options.map(({ name, paint, on, set }) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'swatch', onclick: set });
+      b.style.background = paint;
+      b.setAttribute('aria-label', name);
+      updates.push(() => { b.classList.toggle('on', on()); b.setAttribute('aria-pressed', String(on())); });
       return b;
     }));
 
-  const chips = <T extends string>(label: string, options: readonly T[], isOn: (o: T) => boolean, set: (o: T) => void) =>
-    row(label, ...options.map((option) => {
-      const b = document.createElement('button');
-      b.className = `chip${isOn(option) ? ' on' : ''}`;
-      b.textContent = option;
-      b.onclick = () => set(option);
-      return b;
-    }));
+  swatches('Skin', SKIN_TONES.map((skin, i) => ({ name: `Skin tone ${i + 1}`, paint: skin, on: () => look.skin === skin, set: () => change({ skin }) })));
+  stepper('Hair', HAIR, () => look.hairStyle, (hairStyle) => change({ hairStyle }));
+  stepper('Clothes', CLOTHES, () => look.outfit, (outfit) => change({ outfit }));
+  swatches('Colours', SETS.map(({ name, ...set }) => ({
+    name,
+    paint: `linear-gradient(135deg, ${set.top} 50%, ${set.bottom} 50%)`,
+    on: () => look.top === set.top && look.bottom === set.bottom,
+    set: () => change(set),
+  })));
+  stepper('Extra', WEARING, () => look.extras[0] ?? 'none', (extra) => change({ extras: extra === 'none' ? [] : [extra] }));
 
-  const slider = (label: string, min: number, max: number, step: number, value: number, set: (v: number) => void) => {
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
-    input.value = String(value);
-    input.setAttribute('aria-label', label);
-    input.oninput = () => set(Number(input.value));
-    return row(label, input);
+  const random = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Surprise me', className: 'quiet' });
+  random.onclick = () => {
+    const { name: _, ...set } = pick(SETS);
+    const extra = pick(WEARING)[0];
+    change({ ...PRESETS.cousin, ...set, skin: pick(SKIN_TONES), hairStyle: pick(HAIR)[0], outfit: pick(CLOTHES)[0], extras: extra === 'none' ? [] : [extra] });
   };
-
-  function draw() {
-    const buttons = document.createElement('div');
-    buttons.className = 'row actions';
-    const random = Object.assign(document.createElement('button'), { textContent: '🎲 Surprise me', className: 'chip' });
-    random.onclick = () => change({
-      skin: pick(SKIN_TONES), top: pick(CLOTH_COLORS), bottom: pick(CLOTH_COLORS), hair: pick(HAIR_COLORS), accent: pick(CLOTH_COLORS),
-      hairStyle: pick(HAIR_STYLES), outfit: pick(OUTFITS), extras: EXTRAS.filter(() => Math.random() < 0.25),
-      height: 1.15 + Math.random() * 0.3, girth: 0.92 + Math.random() * 0.25,
-    });
-    const reset = Object.assign(document.createElement('button'), { textContent: 'Reset', className: 'chip' });
-    reset.onclick = () => change(PRESETS.cousin);
-    buttons.append(random, reset);
-    host.replaceChildren(
-      chips('Hair', HAIR_STYLES, (o) => look.hairStyle === o, (hairStyle) => change({ hairStyle })),
-      swatches('Hair colour', HAIR_COLORS, look.hair, (hair) => change({ hair })),
-      swatches('Skin', SKIN_TONES, look.skin, (skin) => change({ skin })),
-      chips('Outfit', OUTFITS, (o) => look.outfit === o, (outfit) => change({ outfit })),
-      swatches('Shirt', CLOTH_COLORS, look.top, (top) => change({ top })),
-      swatches('Bottom', CLOTH_COLORS, look.bottom, (bottom) => change({ bottom })),
-      swatches('Accent', CLOTH_COLORS, look.accent, (accent) => change({ accent })),
-      chips('Extras', EXTRAS, (o) => look.extras.includes(o), (extra) => change({ extras: look.extras.includes(extra) ? look.extras.filter((e) => e !== extra) : [...look.extras, extra] })),
-      slider('Height', 1.05, 1.6, 0.01, look.height, (height) => { look = cleanLook({ ...look, height }); onChange(look); try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* fine */ } }),
-      slider('Build', 0.85, 1.25, 0.01, look.girth, (girth) => { look = cleanLook({ ...look, girth }); onChange(look); try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* fine */ } }),
-      buttons,
-    );
-  }
-
-  draw();
-  return { look: () => look };
+  host.append(random);
+  updates.forEach((update) => update());
 }

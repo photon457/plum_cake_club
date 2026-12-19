@@ -1,5 +1,5 @@
 // Resolution Roulette on a phone. The server decides everything; this draws what it says and sends back what you do.
-import { HOUSE, MAX_NAME, MAX_TEXT, MIN_PLAYERS, ROULETTE_CODE, type CapsulePerson, type CapsuleView, type ClientMessage, type RoomView, type ServerMessage } from '../../../shared/roulette/protocol';
+import { HOUSE, MAX_HANDS, MAX_NAME, MAX_TEXT, MIN_PLAYERS, ROULETTE_CODE, type CapsulePerson, type CapsuleView, type ClientMessage, type RoomView, type ServerMessage } from '../../../shared/roulette/protocol';
 import { hasServer, openLine, type Line } from './net';
 
 const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector(q) as T;
@@ -22,7 +22,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record<
 }
 const button = (text: string, onclick: () => void, props: Record<string, unknown> = {}) => h('button', { type: 'button', onclick, ...props }, text);
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-const date = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const date = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }).replace(/ /g, '\u00a0'); // never split over two lines
 const face = (line: string) => h('div', { class: 'says' }, h('img', { src: '/assets/landing/appachan-face.webp', width: 260, height: 260, alt: 'Appachan' }), h('p', {}, line));
 const paper = (text: string, ...more: Child[]) => h('div', { class: 'paper' }, h('p', { class: 'paper-text' }, text), ...more);
 
@@ -50,7 +50,7 @@ const keep = (s: Seat | null) => {
 
 const params = new URLSearchParams(location.search);
 const tinId = params.get('tin')?.toLowerCase() ?? '';
-const invited = (params.get('join') ?? '').toUpperCase();
+let invited = (params.get('join') ?? '').toUpperCase();
 
 let line: Line | null = null;
 let view: RoomView | null = null;
@@ -60,10 +60,13 @@ const send = (m: ClientMessage) => line?.send(m);
 
 // ---------------------------------------------------------------- drawing
 let shownKey = '';
+/** What this screen sends just before its time runs out, so nobody loses what they had typed or picked. */
+let lastCall: (() => void) | null = null;
 /** Swaps the screen. The same key means the same screen with fresh facts, so focus stays where it was. */
 function screen(key: string, ...children: Child[]) {
   const same = key === shownKey, focused = document.activeElement?.id;
   shownKey = key;
+  if (!same) lastCall = null;
   panel.replaceChildren(...children.filter((c): c is Node | string => Boolean(c)));
   if (same) { if (focused) document.getElementById(focused)?.focus({ preventScroll: true }); return; }
   scrollTo({ top: 0 });
@@ -108,11 +111,33 @@ function fuse(deadline: number, total: number) {
     const s = Math.max(0, Math.ceil(left / 1000));
     const words = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
     if (text.textContent !== words) text.textContent = words;
+    if (left < 2000 && lastCall) { const call = lastCall; lastCall = null; call(); }
     if (left < -200 && Date.now() - poked > 1500) { poked = Date.now(); send({ type: 'poke' }); }
   };
   const el = h('div', { class: 'fuse' }, h('div', { class: 'fuse-track' }, cord), text);
   queueMicrotask(() => ticking?.());
   return el;
+}
+
+/** Felt numbers counting down to the opening. `done` runs when it is time, and again every moment until the screen changes. */
+function untilOpen(opensAt: number, trial: boolean, done: () => void) {
+  const clock = h('div', { class: 'clock', 'aria-hidden': 'true' }), words = h('p', { class: 'sr-only' });
+  let shown = '', asked = 0;
+  ticking = () => {
+    const left = Math.max(0, opensAt - serverNow()), s = Math.ceil(left / 1000), m = Math.ceil(left / 60_000);
+    // The last hour is the exciting one, so that is when the seconds show.
+    const parts: [number, string][] = trial ? [[s, 'seconds']] : s < 3600 ? [[Math.floor(s / 60), 'minutes'], [s % 60, 'seconds']]
+      : [[Math.floor(m / 1440), 'days'], [Math.floor(m / 60) % 24, 'hours'], [m % 60, 'minutes']];
+    const key = parts.join();
+    if (key !== shown) {
+      shown = key;
+      clock.replaceChildren(...parts.map(([n, unit]) => h('div', {}, felt(String(n).padStart(2, '0')), h('small', {}, unit))));
+      words.textContent = `${parts.map(([n, unit]) => `${n} ${unit}`).join(', ')} left`;
+    }
+    if (!left && Date.now() - asked > 1500) { asked = Date.now(); done(); }
+  };
+  ticking();
+  return [clock, words];
 }
 
 // ---------------------------------------------------------------- before a room
@@ -134,7 +159,7 @@ function home(problem = '') {
   };
   screen('home',
     h('h1', {}, 'Resolution Roulette'),
-    h('p', { class: 'lead' }, 'Write a New Year resolution for a friend. Guess who wrote yours. Then seal everything in a biscuit tin until next year.'),
+    h('p', { class: 'lead' }, 'Write a New Year resolution for a friend. Guess who wrote yours. Then seal everything in a biscuit tin until New Year’s Day.'),
     !hasServer && h('p', { class: 'problem' }, 'Rooms are not switched on for this site yet.'),
     saved && saved.room !== seat?.room && (!guest || saved.room === invited) && h('p', { class: 'back' }, button(`Go back to room ${saved.room} as ${saved.name}`, () => begin(saved), { class: 'quiet' })),
     h('form', { class: 'stack', novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); go(guest ? invited : undefined); } },
@@ -144,6 +169,7 @@ function home(problem = '') {
       h('label', { for: 'code' }, 'Already have a code?'),
       h('div', { class: 'row' }, code, h('button', { disabled: !hasServer }, 'Join the room'))),
     note,
+    guest && button('Open a new room instead', () => { invited = ''; history.replaceState(null, '', '/roulette/'); home(); }, { class: 'quiet' }),
     h('p', { class: 'small' }, 'For 3 to 8 people, each on their own phone.'));
 }
 
@@ -185,11 +211,23 @@ leave.onclick = () => {
 const IDEAS = [
   'Stop replying “k” to every message.', 'Actually go to the gym you pay for.', 'Learn to cook rice without calling anyone.', 'Arrive on time once, just to see how it feels.',
   'Stop saying “we should meet soon” and name a day.', 'Water the plant. It has been trying to tell you.', 'Give back the books. All eleven.', 'Sleep before the milkman wakes up.',
+  'Stop starting new shows until you finish one.', 'Tell people your good news before your status does.', 'Cook the thing you keep saving videos of.', 'Laugh at your own joke only after somebody else has.',
+  'Take the stairs when there is only one floor.', 'Answer the phone when your mother calls the first time.', 'Let somebody else choose the film.', 'Throw away the charger that only works at an angle.',
 ];
 let idea = Math.floor(Math.random() * IDEAS.length);
 const draft = { for: '', other: '', own: '' };
-let choice: { card: string; target: string; author: string } = { card: '', target: '', author: '' };
-let wasMidnight = false;
+let choice: { card: string; target: string; author: string; sure: boolean } = { card: '', target: '', author: '', sure: false };
+let revealed = { id: '', at: 0 };
+
+let howOpen = false;
+function howTo() {
+  const el = h('details', { class: 'how', open: howOpen, ontoggle: () => { howOpen = el.open; } }, h('summary', {}, 'How it works'), h('ol', {},
+    h('li', {}, 'Everyone secretly draws a name and writes a resolution for that person, and a real one for themselves.'),
+    h('li', {}, 'The slips come out one by one, with a few from Appachan mixed in. Guess who it is for (1 point) and who wrote it (2 points).'),
+    h('li', {}, 'Each person your slip fools is a point for you.'),
+    h('li', {}, 'The real ones go into the tin unread, with a prophecy for each of you, until New Year’s Day.')));
+  return el;
+}
 
 function draw(v: RoomView, before: RoomView | null) {
   const names = new Map(v.people.map((p) => [p.id, p.name] as const)).set(HOUSE, 'Appachan');
@@ -212,6 +250,7 @@ function draw(v: RoomView, before: RoomView | null) {
       h('ul', { class: 'people' }, ...v.people.map((p) => h('li', { class: p.here ? '' : 'away' }, p.name, p.id === v.you && h('small', {}, ' you'), !p.here && h('small', {}, ' away')))),
       isHost && h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'trial', checked: v.trial, onchange: (e: Event) => send({ type: 'trial', on: (e.target as HTMLInputElement).checked }) }),
         h('span', {}, `Practice run: the tin opens after one minute, not on ${date(v.opensAt)}.`)),
+      howTo(),
       !isHost && v.trial && h('p', { class: 'small' }, 'This is a practice run. The tin opens a minute after it is sealed.'),
       isHost ? button('Draw names', () => send({ type: 'start' }), { id: 'start', disabled: missing > 0 }) : h('p', { class: 'status', role: 'status' }, `Waiting for ${hostName} to draw the names.`),
       isHost && missing > 0 && h('p', { class: 'status', role: 'status' }, missing === 1 ? 'One more person and you can start.' : 'Two more people and you can start.'));
@@ -222,47 +261,55 @@ function draw(v: RoomView, before: RoomView | null) {
     const done = v.people.filter((p) => p.done).length;
     setTin(done, 'off', me.done ? 'wait' : 'write');
     if (me.done) {
-      screen('written', fuse(v.deadline!, 240_000), h('h2', {}, 'Folded and in the tin'), h('p', { class: 'status', role: 'status' }, `Still writing: ${list(waiting)}.`));
+      const late = !v.writeFor;
+      screen(late ? 'sitting' : 'written', fuse(v.deadline!, 240_000), h('h2', {}, late ? 'You are in for the guessing' : 'Folded and in the tin'),
+        late && h('p', {}, 'The names were drawn without you this time.'),
+        h('p', { class: 'status', role: 'status' }, waiting.length ? `Still writing: ${list(waiting)}.` : 'Everyone is done.'));
       return;
     }
-    const who = name(v.writeFor!), key = `write-${v.writeFor}-${v.capsule ?? ''}`;
-    if (shownKey === key && before?.deadline === v.deadline) { resume(v.deadline!); return; } // never touch a box someone is typing in
-    if (draft.for !== v.code + v.writeFor) Object.assign(draft, { for: v.code + v.writeFor, other: '', own: '' });
-    const other = h('textarea', { id: 'other', maxlength: MAX_TEXT, rows: 3, placeholder: IDEAS[idea % IDEAS.length], oninput: () => { draft.other = other.value; } });
+    const who = name(v.writeFor!), key = `write-${v.hand}-${v.writeFor}`;
+    if (shownKey === key && before?.phase === 'write') { resume(v.deadline!); return; } // never touch a box someone is typing in
+    const draftFor = `${v.code}-${v.hand}-${v.writeFor}`;
+    if (draft.for !== draftFor) Object.assign(draft, { for: draftFor, other: '', own: '' });
+    const ideas = button('Give me an idea', () => { other.value = draft.other = IDEAS[idea++ % IDEAS.length]; other.focus(); }, { class: 'quiet' });
+    /** An idea may replace an empty box or another idea, never your own words. */
+    const mayHelp = () => { ideas.disabled = Boolean(other.value.trim()) && !IDEAS.includes(other.value); };
+    const other = h('textarea', { id: 'other', maxlength: MAX_TEXT, rows: 3, oninput: () => { draft.other = other.value; mayHelp(); } });
     const own = h('textarea', { id: 'own', maxlength: MAX_TEXT, rows: 2, oninput: () => { draft.own = own.value; } });
     other.value = draft.other; own.value = draft.own;
+    mayHelp();
     const note = h('p', { class: 'problem', role: 'alert' });
     screen(key, fuse(v.deadline!, 240_000), h('h2', {}, `You drew ${who}`),
       h('form', {
         class: 'stack', novalidate: true, onsubmit: (e: Event) => {
           e.preventDefault();
-          const empty = !other.value.trim() ? other : !own.value.trim() ? own : null;
+          const empty = !other.value.trim() ? other : v.needOwn && !own.value.trim() ? own : null;
           if (empty) { note.textContent = empty === other ? `Write something for ${who} first.` : 'Write one for yourself too. It stays in the tin.'; empty.focus(); return; }
           send({ type: 'write', other: other.value, own: own.value });
         },
       },
-        h('label', { for: 'other' }, `A resolution for ${who}`),
+        h('label', { for: 'other' }, v.hand > 1 ? `Another resolution, this time for ${who}` : `A resolution for ${who}`),
         h('p', { class: 'small' }, 'Everyone will guess who wrote it, so disguise yourself.'),
-        other,
-        button('Give me an idea', () => { other.value = draft.other = IDEAS[idea++ % IDEAS.length]; other.focus(); }, { class: 'quiet' }),
-        h('label', { for: 'own' }, 'A real one for yourself'),
-        h('p', { class: 'small' }, v.trial ? 'It goes straight into the tin. Nobody sees it until the tin opens.' : `It goes straight into the tin. Nobody sees it until ${date(v.opensAt)}.`),
-        own,
+        other, ideas,
+        v.needOwn && h('label', { for: 'own' }, 'A real one for yourself'),
+        v.needOwn && h('p', { class: 'small' }, v.trial ? 'It goes straight into the tin. Nobody sees it until the tin opens.' : `It goes straight into the tin. Nobody sees it until ${date(v.opensAt)}.`),
+        v.needOwn && own,
         v.ai && h('p', { class: 'small' }, 'An AI reads all of these to write everyone’s prophecy, so keep secrets out of it.'),
-        h('button', {}, 'Fold them up')),
+        h('button', {}, v.needOwn ? 'Fold them up' : 'Fold it up')),
       note);
+    lastCall = () => send({ type: 'write', other: draft.other, own: draft.own, late: true });
     return;
   }
 
   if (v.phase === 'guess' || v.phase === 'reveal') {
     const c = v.card!, id = `${v.code}-${c.number}-${c.text}`;
     setTin(c.of - c.number, 'off', v.phase);
-    const count = h('p', { class: 'small' }, `Slip ${c.number} of ${c.of}`);
+    const count = h('p', { class: 'small' }, `${v.hand > 1 ? `Round ${v.hand}, slip` : 'Slip'} ${c.number} of ${c.of}`);
 
     if (v.phase === 'guess' && !c.guess) {
       const key = `guess-${id}`;
       if (shownKey === key && before?.deadline === v.deadline) { resume(v.deadline!); return; }
-      if (choice.card !== id) choice = { card: id, target: '', author: '' };
+      if (choice.card !== id) choice = { card: id, target: '', author: '', sure: false };
       const lock = h('button', {}, 'Lock it in');
       const sets = { target: h('fieldset'), author: h('fieldset') };
       const fill = (kind: 'target' | 'author', legend: string, ids: string[]) => sets[kind].replaceChildren(h('legend', {}, legend), h('div', { class: 'names' }, ...ids.map((p) => h('label', {},
@@ -274,35 +321,54 @@ function draw(v: RoomView, before: RoomView | null) {
             ready();
           },
         }), h('span', {}, p === v.you ? `${name(p)} (me)` : name(p))))));
+      const guess = () => { if (choice.target && choice.author) send({ type: 'guess', card: c.number, target: choice.target, author: choice.author, sure: choice.sure }); };
+      const sure = h('input', { type: 'checkbox', id: 'sure', checked: choice.sure, onchange: () => { choice.sure = sure.checked; } });
       const ready = () => { lock.disabled = !choice.target || !choice.author; };
       fill('target', 'Who is it for?', v.people.map((p) => p.id));
       fill('author', 'Who wrote it?', [...v.people.map((p) => p.id).filter((p) => p !== v.you), HOUSE]);
       ready();
       screen(key, fuse(v.deadline!, 75_000), h('h2', { class: 'sr-only' }, `Slip ${c.number}`), count, paper(c.text),
         c.mine && h('p', { class: 'secret' }, 'You wrote this one. Guess anyway, so nobody notices.'),
-        h('form', { class: 'stack', onsubmit: (e: Event) => { e.preventDefault(); send({ type: 'guess', target: choice.target, author: choice.author }); } }, sets.target, sets.author, lock));
+        h('form', { class: 'stack', onsubmit: (e: Event) => { e.preventDefault(); guess(); } }, sets.target, sets.author,
+          c.canSwear ? h('label', { class: 'tick swear' }, sure, h('span', {}, h('b', {}, 'Swear on it. '), 'Right about the writer earns 4 instead of 2. Wrong gives the writer 2. You can do this once a round.')) : h('p', { class: 'small' }, 'You have already sworn on a slip this round.'),
+          lock));
+      lastCall = guess;
       return;
     }
     if (v.phase === 'guess') {
       screen(`locked-${id}`, fuse(v.deadline!, 75_000), h('h2', { class: 'sr-only' }, 'Locked in'), count, paper(c.text),
-        h('p', {}, `You said it is for ${name(c.guess!.target)}, from ${name(c.guess!.author)}.`),
+        h('p', {}, `You said it is for ${name(c.guess!.target)}, from ${name(c.guess!.author)}.${c.guess!.sure ? ' You swore on it.' : ''}`),
         h('p', { class: 'status', role: 'status' }, `Waiting for ${list(waiting)}.`));
       return;
     }
 
-    const a = c.answer!, mine = a.results.find((r) => r.id === v.you), target = name(a.target);
-    const told = a.author === v.you ? (a.fooled ? `You fooled ${a.fooled === 1 ? 'one person' : `${a.fooled} people`}. That is ${a.fooled} for you.` : 'You fooled nobody this time.')
+    const a = c.answer!, mine = a.results.find((r) => r.id === v.you), target = name(a.target), writer = name(a.author);
+    const points = (n: number) => `That is ${n} for you.`;
+    const told = a.author === v.you ? (a.fooled ? `You fooled ${a.fooled === 1 ? 'one person' : `${a.fooled} people`}. ${points(a.earned)}` : 'You fooled nobody this time.')
       : !mine ? 'You did not guess in time.'
-        : mine.points === 3 ? 'You got both right. That is 3 for you.' : mine.author ? 'You knew who wrote it. That is 2 for you.' : mine.target ? 'You knew who it was for. That is 1 for you.' : 'You got neither.';
-    const last = c.number === c.of;
+        : mine.said.sure ? (mine.author ? `You swore on it, and you were right. ${points(mine.points)}` : `You swore on it, and it was ${writer}.${a.author === HOUSE ? '' : ` ${writer} gets 2.`}`)
+          : mine.points === 3 ? `You got both right. ${points(3)}` : mine.author ? `You knew who wrote it. ${points(2)}` : mine.target ? `You knew who it was for. ${points(1)}` : 'You got neither.';
+    const last = c.number === c.of, judge = v.people.find((p) => p.id === a.target);
     const stamp = a.verdict && h('span', { class: `stamp ${a.verdict}` }, a.verdict === 'fair' ? 'Fair' : 'Slander');
-    screen(`reveal-${id}`, count, paper(c.text, h('p', { class: 'paper-sign' }, `For ${target}, from ${name(a.author)}`), stamp),
-      face(a.line),
-      h('h2', { class: 'told' }, told),
+    // The answer arrives in pieces. A redraw part way through carries on from where it was.
+    if (revealed.id !== id) revealed = { id, at: before?.phase === 'guess' ? Date.now() : 0 };
+    const beat = (seconds: number, el: HTMLElement) => {
+      const wait = seconds * 1000 - (Date.now() - revealed.at);
+      if (wait > -350) { el.classList.add('beat'); el.style.setProperty('--wait', `${wait}ms`); }
+      return el;
+    };
+    const blames = h('ul', { class: 'blames' }, ...a.results.map((r) => h('li', {},
+      h('span', {}, `${name(r.id)} ${r.said.sure ? 'swore it was' : r.author ? 'caught' : 'blamed'} ${name(r.said.author)}`), r.points > 0 && h('b', {}, `+${r.points}`))),
+      a.bluff && h('li', {}, h('span', {}, `${writer} pointed at ${name(a.bluff)}`), a.earned > 0 && h('b', {}, `+${a.earned}`)));
+    screen(`reveal-${id}`, fuse(v.deadline!, 60_000), count,
+      paper(c.text, h('p', { class: 'paper-sign' }, beat(.5, h('span', {}, `For ${target}, `)), beat(1.7, h('span', {}, `from ${writer}`))), stamp),
+      beat(2.4, face(a.line)),
+      beat(3, h('h2', { class: 'told' }, told)),
+      (a.results.length > 0 || a.bluff) && beat(3, blames),
       !a.verdict && (a.target === v.you
-        ? h('div', { class: 'verdict' }, h('p', {}, 'This was about you. Is it fair?'), h('div', { class: 'row' }, button('Fair', () => send({ type: 'verdict', verdict: 'fair' }), { id: 'fair' }), button('Slander', () => send({ type: 'verdict', verdict: 'slander' }), { id: 'slander' })))
-        : h('p', { class: 'status', role: 'status' }, `${target} is deciding whether that is fair or slander.`)),
-      isHost ? button(last ? 'See the scores' : 'Pull the next slip', () => send({ type: 'next' }), { id: 'next' }) : h('p', { class: 'small' }, `${hostName} ${last ? 'shows the scores' : 'pulls the next slip'} when you have finished arguing.`));
+        ? beat(3, h('div', { class: 'verdict' }, h('p', {}, 'This was about you. Is it fair?'), h('div', { class: 'row' }, ...(['fair', 'slander'] as const).map((verdict) => button(verdict === 'fair' ? 'Fair' : 'Slander', () => send({ type: 'verdict', card: c.number, verdict }), { id: verdict })))))
+        : judge?.here && beat(3, h('p', { class: 'status', role: 'status' }, `${target} is deciding whether that is fair or slander.`))),
+      beat(3, isHost ? button(last ? 'See the scores' : 'Pull the next slip', () => send({ type: 'next' }), { id: 'next' }) : h('p', { class: 'small' }, `${hostName} ${last ? 'shows the scores' : 'pulls the next slip'} when you have finished arguing.`)));
     return;
   }
 
@@ -314,22 +380,21 @@ function draw(v: RoomView, before: RoomView | null) {
   if (v.phase === 'scores') {
     setTin(9, 'off', 'scores');
     screen('scores', h('h2', {}, 'The results are in'), titles(), table(),
-      isHost ? button('Seal the tin', () => send({ type: 'seal' }), { id: 'seal' }) : h('p', { class: 'status', role: 'status' }, `${hostName} will put the lid on.`));
+      isHost && button('Seal the tin', () => send({ type: 'seal' }), { id: 'seal' }),
+      isHost && v.hand < MAX_HANDS && v.people.filter((p) => p.here).length >= MIN_PLAYERS && button('Draw names again first', () => send({ type: 'more' }), { id: 'more', class: 'quiet' }),
+      isHost && v.hand < MAX_HANDS && h('p', { class: 'small' }, 'Another draw keeps the scores and puts more slips in the same tin.'),
+      !isHost && h('p', { class: 'status', role: 'status' }, v.hand < MAX_HANDS ? `${hostName} can draw names again, or put the lid on.` : `${hostName} will put the lid on.`));
     return;
   }
 
   if (v.phase === 'sealing') {
-    wasMidnight = Boolean(v.midnight);
     setTin(9, 'ready', 'sealing');
     const clock = h('div', { class: 'clock', 'aria-hidden': 'true' });
-    screen(`sealing-${v.midnight}`, h('h2', {}, v.midnight ? `${v.year} is nearly here` : 'Last look inside'),
-      h('p', {}, v.midnight ? 'The lid goes on at midnight, Indian time.' : 'Everything you wrote, the scores and a prophecy for each of you go in.'), clock,
-      v.midnight && isHost && button('Seal it now instead', () => send({ type: 'seal' }), { id: 'now', class: 'quiet' }));
-    let shown = '', poked = 0;
+    screen('sealing', h('h2', {}, 'Last look inside'), h('p', {}, 'Everything you wrote, the scores and a prophecy for each of you go in.'), clock);
+    let shown = -1, poked = 0;
     ticking = () => {
       const left = v.sealAt! - serverNow(), s = Math.max(0, Math.ceil(left / 1000));
-      const text = s >= 60 ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : String(s);
-      if (text !== shown) { shown = text; clock.replaceChildren(...text.split(':').map(felt)); }
+      if (s !== shown) { shown = s; clock.replaceChildren(felt(String(s))); }
       if (left < 0 && Date.now() - poked > 1500) { poked = Date.now(); send({ type: 'poke' }); }
     };
     ticking();
@@ -340,18 +405,15 @@ function draw(v: RoomView, before: RoomView | null) {
   setTin(9, 'on', 'sealed');
   const link = `${location.origin}/roulette/?tin=${v.capsule}`;
   const spread = button('Send everyone the link', () => share(spread, 'Our Resolution Roulette tin', v.trial ? 'Our tin opens in a minute.' : `Our tin opens on ${date(v.opensAt)}. Keep this link.`, link), { id: 'spread' });
-  const opens = h('p', { role: 'status' });
-  screen('sealed', h('h2', {}, wasMidnight ? 'Happy New Year' : v.trial ? 'Sealed, for one minute' : `Sealed until ${date(v.opensAt)}`),
-    v.trial ? opens : h('p', {}, `${wasMidnight ? `The tin is sealed until ${date(v.opensAt)}. ` : ''}This link is the only way back to the tin, so keep it somewhere safe. Not even changing your phone’s clock will open it early.`),
+  const ready = serverNow() >= v.opensAt;
+  screen(`sealed-${ready}`, h('h2', {}, ready ? 'It is time' : v.trial ? 'Sealed, for one minute' : `Sealed until ${date(v.opensAt)}`),
+    ready ? h('a', { class: 'button', id: 'open', href: link }, 'Open the tin')
+      : h('div', {}, ...untilOpen(v.opensAt, v.trial, () => { if (view === v) draw(v, v); })),
+    !ready && !v.trial && h('p', {}, 'It opens at the stroke of midnight, Indian time. This link is the only way back to the tin, and not even changing your phone’s clock will open it early.'),
     h('p', { class: 'link' }, h('a', { href: link }, link.replace(/^https?:\/\//, ''))),
-    h('div', { class: 'row' }, spread, !v.trial && button('Put it in my calendar', () => calendar(link, v.opensAt, v.people.map((p) => p.name)), { class: 'quiet' })),
+    h('div', { class: 'row' }, spread, !ready && !v.trial && button('Put it in my calendar', () => calendar(link, v.opensAt, v.people.map((p) => p.name)), { class: 'quiet' })),
     titles(),
-    isHost ? button('Play again with everyone', () => send({ type: 'again' }), { id: 'again', class: 'quiet' }) : h('p', { class: 'small' }, `${hostName} can start another round.`));
-  if (v.trial) ticking = () => {
-    const s = Math.ceil((v.opensAt - serverNow()) / 1000), text = s > 0 ? `You can open it in ${s} seconds.` : 'The tin is ready to open.';
-    if (opens.textContent !== text) { opens.textContent = text; if (s <= 0) opens.append(' ', h('a', { href: link }, 'Open it now')); }
-  };
-  ticking?.();
+    isHost ? button('Play again with everyone', () => send({ type: 'again' }), { id: 'again', class: 'quiet' }) : h('p', { class: 'small' }, `${hostName} can start another game with a new tin.`));
 }
 /** Someone else did something while we are typing: keep our screen and its fuse as they are. */
 function resume(deadline: number) {
@@ -359,19 +421,18 @@ function resume(deadline: number) {
   if (cord) cord.replaceWith(fuse(deadline, view!.phase === 'write' ? 240_000 : 75_000));
 }
 
-/** A calendar file, so next December's self remembers there is a tin. */
+/** A calendar file with an alarm, so everybody is there when the tin opens. */
 function calendar(link: string, when: number, who: string[]) {
   const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const safe = (s: string) => s.replace(/[\\;,]/g, '\\$&');
-  const at = when + 10 * 3_600_000; // ten in the morning, not midnight
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Family Games//Resolution Roulette//EN', 'BEGIN:VEVENT', `UID:${link.slice(-32)}@family-games`, `DTSTAMP:${stamp(Date.now())}`,
-    `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + 3_600_000)}`, 'SUMMARY:Open the Resolution Roulette tin', `DESCRIPTION:${safe(`With ${list(who)}. ${link}`)}`, `URL:${link}`, 'END:VEVENT', 'END:VCALENDAR'];
+    `DTSTART:${stamp(when)}`, `DTEND:${stamp(when + 3_600_000)}`, 'SUMMARY:Open the Resolution Roulette tin', `DESCRIPTION:${safe(`With ${list(who)}. ${link}`)}`, `URL:${link}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:The tin opens in ten minutes', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   const a = h('a', { href: window.URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' })), download: 'open-the-tin.ics' });
   a.click();
   setTimeout(() => window.URL.revokeObjectURL(a.href), 5000);
 }
 
-// ---------------------------------------------------------------- the tin, next year
+// ---------------------------------------------------------------- the tin, from its own link
 function visitTin() {
   screen('loading', h('p', {}, 'Looking for your tin.'));
   setTin(0, 'on', 'sealed');
@@ -384,45 +445,34 @@ function visitTin() {
 
 function shutTin(c: CapsuleView) {
   setTin(0, 'on', 'sealed');
-  const clock = h('div', { class: 'clock', 'aria-hidden': 'true' }), words = h('p', { class: 'sr-only' });
-  const trial = c.opensAt - c.sealedAt < 3_600_000;
-  screen('shut', h('h1', {}, 'Not yet'), h('p', {}, trial ? 'This practice tin opens in a moment.' : `This tin opens on ${date(c.opensAt)}. It was sealed on ${date(c.sealedAt)}.`), clock, words, h('p', {}, `Inside: ${list(c.people.map((p) => p.name))}.`));
-  let shown = '', asked = 0;
-  ticking = () => {
-    const left = Math.max(0, c.opensAt - serverNow()), m = Math.ceil(left / 60_000);
-    const parts: [number, string][] = trial ? [[Math.ceil(left / 1000), 'seconds']] : [[Math.floor(m / 1440), 'days'], [Math.floor(m / 60) % 24, 'hours'], [m % 60, 'minutes']];
-    const key = parts.join();
-    if (key !== shown) {
-      shown = key;
-      clock.replaceChildren(...parts.map(([n, unit]) => h('div', {}, felt(String(n).padStart(2, '0')), h('small', {}, unit))));
-      words.textContent = `${parts.map(([n, unit]) => `${n} ${unit}`).join(', ')} left`;
-    }
-    if (!left && Date.now() - asked > 1500) { asked = Date.now(); send({ type: 'capsule', id: c.id }); }
-  };
-  ticking();
+  screen('shut', h('h1', {}, 'Not yet'), h('p', {}, c.trial ? 'This practice tin opens in a moment.' : `This tin opens on ${date(c.opensAt)}, at midnight in India. It was sealed on ${date(c.sealedAt)}.`),
+    h('div', {}, ...untilOpen(c.opensAt, c.trial, () => send({ type: 'capsule', id: c.id }))), h('p', {}, `Inside: ${list(c.people.map((p) => p.name))}.`));
 }
 
 let voter = localStorage.getItem(`tin-${tinId}`) ?? '';
+const unfolded = new Set<string>();
 function openTin(c: CapsuleView) {
   ticking = null;
   setTin(9, 'off', 'opened');
   const name = (id: string) => (id === HOUSE ? 'Appachan' : c.people.find((p) => p.id === id)?.name ?? 'Someone');
-  const asked = h('fieldset', { class: 'who' }, h('legend', {}, 'Who are you? Then you can vote.'), h('div', { class: 'names' }, ...c.people.map((p) => h('label', {},
+  const asked = h('fieldset', { class: 'who' }, h('legend', {}, 'Who are you?'), h('p', { class: 'small' }, 'Then you can promise to check on the others.'), h('div', { class: 'names' }, ...c.people.map((p) => h('label', {},
     h('input', { type: 'radio', name: 'voter', id: `voter-${p.id}`, value: p.id, checked: voter === p.id, onchange: () => { voter = p.id; localStorage.setItem(`tin-${tinId}`, voter); openTin(c); } }), h('span', {}, p.name)))));
   const person = (p: CapsulePerson) => {
-    const votes = Object.values(p.kept ?? {}), yes = votes.filter(Boolean).length, no = votes.length - yes, mine = p.kept?.[voter];
-    const vote = (kept: boolean, text: string) => button(text, () => send({ type: 'kept', id: c.id, voter, about: p.id, kept }), { id: `${kept ? 'yes' : 'no'}-${p.id}`, class: mine === kept ? '' : 'quiet', 'aria-pressed': String(mine === kept) });
-    return h('article', { class: 'year' }, h('h2', {}, p.name),
+    if (!unfolded.has(p.id)) return h('article', { class: 'year' }, h('h2', {}, p.name), button(`Unfold what ${p.name} wrote`, () => { unfolded.add(p.id); openTin(c); document.getElementById(`slip-${p.id}`)?.focus(); }, { id: `unfold-${p.id}`, class: 'quiet' }));
+    const others = p.witnesses ?? [], mine = others.includes(voter);
+    return h('article', { class: 'year' }, h('h2', { id: `slip-${p.id}`, tabindex: -1 }, p.name),
       p.own ? paper(p.own, h('p', { class: 'paper-sign' }, `${p.name}, to ${p.name}`)) : h('p', { class: 'small' }, 'Did not write one in time.'),
       face(p.prophecy ?? ''),
       p.own && h('div', { class: 'verdict' },
-        h('p', { role: 'status' }, votes.length ? `${yes} ${yes === 1 ? 'says' : 'say'} ${p.name} kept it, ${no} ${no === 1 ? 'says' : 'say'} not.` : `Did ${p.name} keep it? Nobody has voted yet.`),
-        voter && voter !== p.id && h('div', { class: 'row' }, vote(true, 'Kept it'), vote(false, 'Did not'))),
+        h('p', { role: 'status' }, others.length ? `${list(others.map(name))} will check on ${p.name} this year.` : `Nobody has promised to check on ${p.name} yet.`),
+        voter && voter !== p.id && h('div', { class: 'row' }, button(mine ? 'I will not after all' : `I will check on ${p.name}`, () => send({ type: 'witness', id: c.id, voter, about: p.id, on: !mine }), { id: `check-${p.id}`, class: mine ? 'quiet' : '' }))),
       p.cards!.length > 0 && h('div', { class: 'others' }, h('h3', {}, `What ${p.name} was told to do`), h('ul', {}, ...p.cards!.map((k) => h('li', {}, k.text, h('small', {}, ` from ${name(k.author)}${k.verdict ? `, called ${k.verdict}` : ''}`))))));
   };
-  screen('opened', h('h1', {}, `The tin of ${c.year}`), h('p', {}, `Sealed on ${date(c.sealedAt)} by ${list(c.people.map((p) => p.name))}.`), asked, ...c.people.map(person));
+  const fresh = !c.trial && serverNow() - c.opensAt < 3 * 86_400_000;
+  screen('opened', h('h1', {}, fresh ? `Happy New Year ${new Date(c.opensAt + 19_800_000).getUTCFullYear()}` : `The tin of ${c.year}`), h('p', {}, `Sealed on ${date(c.sealedAt)} by ${list(c.people.map((p) => p.name))}.`), asked, ...c.people.map(person));
 }
 
+//@@
 // ---------------------------------------------------------------- start
 if (tinId) visitTin();
 else if (seat?.token && (!invited || invited === seat.room)) begin(seat);

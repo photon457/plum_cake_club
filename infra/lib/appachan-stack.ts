@@ -87,7 +87,7 @@ class AppachanStack extends Stack {
     // A full room sends about 40 messages a second.
     const stage = new WebSocketStage(this, 'Live', { webSocketApi: sockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 200, burstLimit: 200 } });
 
-    // Resolution Roulette: its own rooms, its own socket, and tins that must still be here in a year.
+    // Resolution Roulette: its own rooms, its own socket, and tins that must outlive their rooms.
     const tables = (id: string, options: Partial<TableProps>) => new Table(this, id, {
       partitionKey: { name: 'pk', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, ...options,
     });

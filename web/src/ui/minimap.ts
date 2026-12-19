@@ -58,7 +58,6 @@ export function createMinimap(canvas: HTMLCanvasElement) {
     }
     if (level === 0) {
       dot(g.dog.pos.x, g.dog.pos.y, g.dog.barking > 0 ? '#ff5a4a' : '#c98a3c', 2.5);
-      dot(g.kunjumon.pos.x, g.kunjumon.pos.y, '#f0c02c', 2.2);
     }
 
     g.cousins.forEach((other, i) => {

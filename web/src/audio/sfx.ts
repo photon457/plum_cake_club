@@ -265,8 +265,6 @@ export function createSfx() {
       }
     },
     meow: (v, pan) => { tone(650, 0.25, v * 0.4, { to: 980, type: 'triangle', pan }); tone(980, 0.4, v * 0.4, { to: 520, type: 'triangle', delay: 0.23, pan }); },
-    giggle: (v, pan) => [0, 1, 2, 3].forEach((i) => tone(750 + (i % 2) * 180, 0.1, v * 0.4, { delay: i * 0.11, pan })),
-    yell: (v, pan) => tone(700, 0.9, v * 0.7, { type: 'sawtooth', to: 950, pan }),
     ghost: (v) => { tone(220, 4, v * 0.3, { to: 440 }); tone(233, 4, v * 0.3, { to: 300 }); hiss(3, v * 0.2, 600, { q: 8 }); },
     powerCut: (v) => { tone(300, 1.2, v * 0.6, { to: 40, type: 'sawtooth' }); },
     bells: (v) => {
@@ -293,7 +291,7 @@ export function createSfx() {
     crunch: (v) => { hiss(0.07, v * 0.5, 2600, { q: 2 }); hiss(0.07, v * 0.4, 3400, { delay: 0.11, q: 2 }); },
     rooster: (v) => [600, 800, 700, 500].forEach((f, i) => tone(f, 0.4, v * 0.5, { delay: i * 0.32, to: f * 1.3, type: 'sawtooth' })),
   };
-  const QUIET = new Set(['step', 'snore', 'heart', 'thunder', 'crunch', 'bell', 'owl', 'dogs', 'tomcat', 'distantCarol', 'giggle', 'key']);
+  const QUIET = new Set(['step', 'snore', 'heart', 'thunder', 'crunch', 'bell', 'owl', 'dogs', 'tomcat', 'distantCarol', 'key']);
 
   // The hum of the ceiling fans; it stops in a power cut.
   const fan = context.createOscillator();

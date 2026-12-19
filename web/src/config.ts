@@ -23,9 +23,8 @@ export const CONFIG = {
   events: { first: 45, minGap: 30, maxGap: 55, catGap: 35 },
   cover: { fan: 0.9, powerCut: 1.15, loud: 0.5, rain: 0.55 }, // multiplier on how well you are heard
   chappal: { distance: 5, loudness: 0.85 },
-  kunjumon: { notice: 3.5, patience: 6, speed: 1.6, yell: 0.95 },
   objects: { count: 6, creakyDoors: 3, reach: 0.55 },
-  candle: { range: 9, intensity: 1.7 },
+  candle: { range: 9, intensity: 1.7, friendRange: 7, friendIntensity: 1.2 },
   round: { seconds: 600 }, // midnight to the 5 am rooster
   interact: { reach: 1.3, tins: 5 },
   cake: { carryNoiseBoost: 1.8, smellRange: 6 },

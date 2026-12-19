@@ -2,7 +2,7 @@
 import type { Vec2 } from '../../../shared/protocol';
 import { at } from './layout';
 
-export interface Spot { id: string; name: string; pos: Vec2; lift?: number; upstairs?: boolean }
+export interface Spot { id: string; name: string; pos: Vec2; lift?: number }
 
 export const HIDE_SPOTS: Spot[] = [
   { id: 'cot-guest', name: 'under the guest cot', pos: at(0, 2.5, 1.5) },
@@ -16,13 +16,12 @@ export const HIDE_SPOTS: Spot[] = [
   { id: 'table-up', name: 'under the upstairs table', pos: at(1, 5.5, 11.5) },
 ];
 
-/** Where the plum cake can be. Only upstairs spots are real: the rest hold decoys. */
+/** Where the plum cake can be, on either floor; the tins without it are decoys. None sits near the beds, so nothing covers the key. */
 export const TIN_SPOTS: Spot[] = [
-  { id: 'shelf-appachan', name: "on the shelf above Appachan's cot", pos: at(1, 3.5, 1.5), lift: 1.65, upstairs: true },
-  { id: 'almirah-top', name: "on top of Ammachi's almirah", pos: at(1, 1.5, 5.5), lift: 2.1, upstairs: true },
-  { id: 'pooja-cupboard', name: 'in the pooja room cupboard', pos: at(1, 25.5, 16.5), lift: 1.65, upstairs: true },
-  { id: 'spare-trunk', name: 'in the spare room trunk', pos: at(1, 20.5, 6.5), lift: 0.62, upstairs: true },
-  { id: 'nursery-trunk', name: 'in the nursery trunk', pos: at(1, 25.5, 5.5), lift: 0.62, upstairs: true },
+  { id: 'almirah-top', name: "on top of Ammachi's almirah", pos: at(1, 1.5, 5.5), lift: 2.1 },
+  { id: 'pooja-cupboard', name: 'in the pooja room cupboard', pos: at(1, 25.5, 16.5), lift: 1.65 },
+  { id: 'spare-trunk', name: 'in the spare room trunk', pos: at(1, 20.5, 6.5), lift: 0.62 },
+  { id: 'nursery-trunk', name: 'in the nursery trunk', pos: at(1, 25.5, 5.5), lift: 0.62 },
   { id: 'rice', name: 'in the rice bin', pos: at(0, 22.5, 1.5), lift: 0.72 },
   { id: 'fridge', name: 'in the fridge', pos: at(0, 25.5, 1.5), lift: 1.9 },
   { id: 'dining-cupboard', name: 'in the dining cupboard', pos: at(0, 14.5, 1.5), lift: 1.6 },
@@ -46,7 +45,5 @@ export const PICKUPS: Omit<Pickup, 'taken'>[] = [
 /** The main fuse, in a box on the east wall outside. Pulling it puts the whole house in the dark. */
 export const FUSE: Spot = { id: 'fuse', name: 'the main fuse', pos: at(0, 29, 9.5) };
 
-export const KEY_SPOTS: Spot[] = [
-  { id: 'pillow', name: "Appachan's pillow", pos: at(1, 2.5, 1.5) },
-  { id: 'hook', name: 'the kitchen key hook', pos: at(0, 24.5, 6.5) },
-];
+/** The key to the tin never moves: it is always under Appachan's pillow. */
+export const KEY_SPOT: Spot = { id: 'pillow', name: "under Appachan's pillow", pos: at(1, 2.5, 1.5) };

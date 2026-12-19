@@ -9,7 +9,7 @@ import { createCustomizer, loadLook } from './ui/customize';
 import { INTRO, OUTRO, introAt, showcaseShot } from './ui/intro';
 import { type Appearance, cleanLook } from '../../shared/appearance';
 import { createMinimap } from './ui/minimap';
-import type { TalkLine } from '../../shared/protocol';
+import { MAX_COUSINS, ROOM_CODE, type TalkLine } from '../../shared/protocol';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
 import { createMirror, ease, readInput, snapshot } from './net/mirror';
 import { type Incoming, type Room, hasRooms, openRoom } from './net/room';
@@ -21,22 +21,39 @@ import {
 import { ROOMS, distance, isCovered, levelOf, shiftLevel } from './sim/grid';
 
 const el = (id: string) => document.getElementById(id)!;
+
+// ----- The menus: one screen at a time over the 3D view -----
+type ScreenName = 'home' | 'solo' | 'multi' | 'lobby' | 'look' | 'end';
+let screen: ScreenName = 'home';
+let lookFrom: ScreenName = 'home'; // where "Done" on the character screen goes back to
+
+function go(to: ScreenName, note = '') {
+  if (to === 'look') lookFrom = screen;
+  screen = to;
+  for (const s of document.querySelectorAll<HTMLElement>('[data-screen]')) s.hidden = s.dataset.screen !== to;
+  // The night and graphics choices appear on more than one screen, so the same controls move along.
+  for (const slot of ['night', 'graphics']) document.querySelector(`[data-screen="${to}"] [data-slot="${slot}"]`)?.append(el(`${slot}-row`));
+  el('overlay').classList.toggle('end', to === 'end');
+  if (to !== 'end') el('title').textContent = "Don't Wake Appachan";
+  el('note').textContent = note;
+  el('overlay').scrollTop = 0;
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.addEventListener('click', () => go(b.dataset.go as ScreenName));
+el('look-done').addEventListener('click', () => go(lookFrom));
+
 const canvas = el('game') as HTMLCanvasElement;
 // Graphics quality is chosen on the title screen and kept; changing it reloads, since shadows and glow are built once.
 const qualitySelect = el('quality') as HTMLSelectElement;
 const savedQuality = new URLSearchParams(location.search).get('quality') ?? (new URLSearchParams(location.search).has('low') ? 'low' : localStorage.getItem('appachan.quality'));
 const quality: Quality = savedQuality === 'low' || savedQuality === 'high' ? savedQuality : 'medium';
 qualitySelect.value = quality;
-qualitySelect.addEventListener('change', () => { localStorage.setItem('appachan.quality', qualitySelect.value); location.replace(location.pathname + location.search.replace(/[?&](quality|low)(=[^&]*)?/g, '')); });
+qualitySelect.addEventListener('change', () => { localStorage.setItem('appachan.quality', qualitySelect.value); sessionStorage.setItem('appachan.screen', screen); location.replace(location.pathname + location.search.replace(/[?&](quality|low)(=[^&]*)?/g, '')); });
 const fill = el('loading-fill');
 const view = await createScene(canvas, quality, (fraction) => { fill.style.width = `${Math.round(fraction * 100)}%`; el('loading-text').textContent = `Lighting the lamps… ${Math.round(fraction * 100)}%`; });
 el('loading').hidden = true;
-(el('useMic') as HTMLButtonElement).disabled = false;
-(el('useKeys') as HTMLButtonElement).disabled = false;
 let myLook: Appearance = loadLook();
 const looks = new Map<string, Appearance>(); // how the other cousins look, by id
 createCustomizer(el('look'), (next) => { myLook = next; state.me.look = next; shareLook(); });
-el('overlay').classList.add('showcase');
 const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
 const keys = new Set<string>();
@@ -112,7 +129,7 @@ function playCue(cue: Cue) {
   const { text, url } = pickLine(cue.line);
   const who = cue.line.split('-')[0];
   const speaker = state.cousins.find((c) => c.id === cue.by);
-  const name = { ...FAMILY_NAMES, kunjumon: 'Kunjumon', cousin: !speaker || speaker === state.me ? 'You' : speaker.name }[who];
+  const name = { ...FAMILY_NAMES, cousin: !speaker || speaker === state.me ? 'You' : speaker.name }[who];
   el('subtitle').textContent = `${name}: “${text}”`;
   subtitleLeft = 3;
   sfx?.voice(url, volume, pan).catch(() => sfx?.say(text, who === 'appachan' ? 0.5 : who === 'uncle' ? 0.8 : 1.4, volume));
@@ -315,11 +332,14 @@ function writeDiaryPage(diary: string, audioUrl?: string) {
 }
 
 // ----- Playing together. The host runs the night; guests send where they are and mirror the rest. -----
-const myName = () => (el('name') as HTMLInputElement).value.trim().slice(0, 20);
+const nameInput = el('name') as HTMLInputElement;
+const codeInput = el('code') as HTMLInputElement;
+const myName = () => nameInput.value.trim().slice(0, 20);
 let room: Room | null = null;
 let mirror: ReturnType<typeof createMirror> | null = null; // guests only
 let hostDiary = '';                                         // guests only
-let ready = false;                                          // a guest who has pressed play
+let lobby: string[] = [];                                   // everyone in the room by name, the host first
+let lobbyAgain: ReturnType<typeof setTimeout> | undefined;
 let night = 0;
 let tick = 0;
 let sendIn = 0;
@@ -335,6 +355,21 @@ function shareLook() {
 
 function broadcastLooks() {
   if (room?.host) room.send(JSON.stringify({ type: 'looks', looks: Object.fromEntries(looks) }));
+}
+
+/** Keeps everyone's list of who is here up to date. Sent twice, as the relay can take two seconds to notice a new guest. */
+function shareLobby() {
+  if (!room?.host) return;
+  lobby = [myName(), ...[...guests.values()].map((g) => g.name)];
+  const tell = () => {
+    if (!room?.host) return;
+    room.send(JSON.stringify({ type: 'lobby', names: lobby }));
+    shareLook();
+  };
+  tell();
+  clearTimeout(lobbyAgain);
+  lobbyAgain = setTimeout(tell, 2500);
+  showRoom();
 }
 
 function sendSnapshot() {
@@ -385,19 +420,20 @@ function onMessage(m: Incoming) {
       for (const [id, value] of Object.entries(m.looks)) looks.set(id, cleanLook(value));
       return;
     }
+    if (m.type === 'lobby' && Array.isArray(m.names)) {
+      lobby = m.names.slice(0, MAX_COUSINS).map((n) => String(n).slice(0, 20));
+      showRoom();
+      return;
+    }
     if (m.type === 'intro') {
-      // The host pressed play: watch the story with everyone, then wait for the night to begin.
-      if (!film && (!playing || state.over)) {
-        ready = true;
-        el('useMic').hidden = el('useKeys').hidden = true;
-        showRoom();
-        playIntro();
-      }
+      // The host pressed start: watch the story with everyone, then the night begins.
+      if (film?.kind === 'outro') hideFilm();
+      if (!film && (!playing || state.over)) playIntro();
       return;
     }
     if (m.type !== 'snapshot') return;
     const game = mirror!.apply(m as unknown as Parameters<NonNullable<typeof mirror>['apply']>[0]);
-    if (ready && game !== state && !game.over) begin(game);
+    if (game !== state && !game.over) begin(game);
     return;
   }
   if (m.from === undefined) { // from the relay itself
@@ -405,13 +441,12 @@ function onMessage(m: Incoming) {
     if (m.type === 'arrived') {
       guests.set(id, { name: String(m.name), input: null, heard: 0 });
       if (playing) addCousin(state, id, String(m.name));
-      shareLook();
     } else if (m.type === 'left') {
       guests.delete(id);
       looks.delete(id);
       removeCousin(state, id);
     }
-    return showRoom();
+    return shareLobby();
   }
   const guest = guests.get(m.from);
   if (!guest) return;
@@ -432,65 +467,99 @@ function onMessage(m: Incoming) {
   }
 }
 
-function showRoom(note = '') {
-  const line = el('room');
-  line.textContent = '';
-  if (room) {
-    const code = document.createElement('strong');
-    code.textContent = room.code;
-    const names = [...guests.values()].map((g) => g.name).join(', ');
-    line.append('Room ', code, room.host
-      ? ` · ${names ? `${names} ${guests.size > 1 ? 'are' : 'is'} here. Press play when everyone is in.` : 'Tell your cousins this code.'}`
-      : ready ? ' · Waiting for the host to start…' : ' · You are in. Press play, and the night begins when the host starts it.');
-  }
-  if (note) line.append(note);
-  el('friends').hidden = !hasRooms || room !== null;
-  el('night-row').hidden = room !== null && !room.host;
+/** Draws the waiting room. */
+function showRoom() {
+  if (!room) return;
+  const host = lobby[0] ?? 'the host';
+  const line = (text: string, className = '') => Object.assign(document.createElement('li'), { textContent: text, className });
+  el('room-code').textContent = room.code;
+  el('count').textContent = lobby.length ? `${lobby.length} of ${MAX_COUSINS} cousins here` : 'You are in';
+  el('players').replaceChildren(...lobby.map((name, i) => {
+    const li = line(name);
+    if (i === 0) li.append(Object.assign(document.createElement('span'), { textContent: 'Host' }));
+    return li;
+  }));
+  if (lobby.length && lobby.length < MAX_COUSINS) el('players').append(line('Waiting for more to join…', 'free'));
+  el('night-row').hidden = !room.host;
+  el('start').hidden = !room.host;
+  el('start').textContent = lobby.length > 1 ? `Start game for ${lobby.length}` : 'Start game';
+  el('waiting').textContent = room.host ? '' : `The game starts for everyone when ${host} presses start.`;
+  el('end-note').textContent = room.host ? '' : `Waiting for ${host} to start another night.`;
 }
 
 function leaveRoom(note: string) {
   const wasHost = room?.host;
+  clearTimeout(lobbyAgain);
   room = null;
   mirror = null;
-  ready = false;
+  lobby = [];
   looks.clear();
   for (const id of guests.keys()) removeCousin(state, id);
   guests.clear();
-  if (wasHost && playing) {
+  el('night-row').hidden = false;
+  if (wasHost && (playing || film)) {
     state.say(note); // the host can finish the night alone
-  } else {
-    playing = false;
-    closeExcuse();
-    document.exitPointerLock();
-    el('overlay').hidden = false;
-    el('useMic').hidden = false;
-    el('useKeys').hidden = micChosen !== null;
+    return;
   }
-  showRoom(note);
+  if (film) hideFilm();
+  playing = false;
+  closeExcuse();
+  document.exitPointerLock();
+  el('hud').hidden = true;
+  el('overlay').hidden = false;
+  state = newGame();
+  go('multi', note);
 }
 
+let connecting = false;
+/** Hosting and joining need a name first, and joining needs a code too. */
+function checkNames() {
+  (el('host') as HTMLButtonElement).disabled = connecting || !myName();
+  (el('join') as HTMLButtonElement).disabled = connecting || !myName() || codeInput.value.trim().length !== 4;
+  el('name-hint').hidden = !!myName();
+}
+nameInput.addEventListener('input', checkNames);
+codeInput.addEventListener('input', checkNames);
+
 async function enterRoom(code?: string) {
-  const buttons = ['host', 'join', 'useMic', 'useKeys'].map((id) => el(id) as HTMLButtonElement);
-  buttons.forEach((b) => { b.disabled = true; });
-  el('room').textContent = 'Connecting…';
+  if (connecting || !myName()) return;
+  try { localStorage.setItem('appachan.name', myName()); } catch { /* private mode: fine */ }
+  sound(); // this click is what lets the browser play sound later, when the host starts
+  connecting = true;
+  checkNames();
+  el('note').textContent = code ? 'Joining the room…' : 'Opening a room…';
   try {
-    room = await openRoom(myName() || 'Cousin', code, onMessage, () => leaveRoom('The connection to the game server was lost.'));
+    room = await openRoom(myName(), code, onMessage, () => leaveRoom('The connection to the game server was lost.'));
     mirror = room.host ? null : createMirror(room.id);
     tick = 0;
+    lobby = room.host ? [myName()] : [];
+    go('lobby');
     shareLook();
     showRoom();
+    void useMicrophone((line) => { el('mic-note').textContent = line; });
   } catch (error) {
-    showRoom((error as Error).message);
+    el('note').textContent = (error as Error).message;
   }
-  buttons.forEach((b) => { b.disabled = false; });
+  connecting = false;
+  checkNames();
 }
-const joinRoom = () => {
-  const code = (el('code') as HTMLInputElement).value.trim().toUpperCase();
-  if (code.length === 4) void enterRoom(code); else showRoom('A room code has four letters.');
-};
 el('host').addEventListener('click', () => void enterRoom());
-el('join').addEventListener('click', joinRoom);
-el('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+el('join-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  void enterRoom(codeInput.value.trim().toUpperCase());
+});
+el('start').addEventListener('click', () => start());
+el('leave').addEventListener('click', () => {
+  room?.close();
+  leaveRoom('');
+});
+el('invite').addEventListener('click', () => {
+  const link = `${location.origin}${location.pathname}?join=${room?.code}`;
+  navigator.clipboard.writeText(link).then(() => {
+    el('invite').textContent = 'Link copied';
+    setTimeout(() => { el('invite').textContent = 'Copy the invite link'; }, 2500);
+  }, () => { el('note').textContent = link; });
+});
 
 /** What the keys and the microphone say right now. */
 function readControls(): Input {
@@ -554,7 +623,7 @@ function drawHud() {
   const goal = eyes !== me ? `You are in bed. Watching ${eyes.name}`
     : thief === me ? 'Run back to the gate with the cake'
     : thief ? `${thief.name} has the cake. Help them reach the gate`
-    : state.hasKey ? 'You have the key. Find the cake upstairs' : 'Find the plum cake upstairs';
+    : state.hasKey ? 'You have the key. Find the plum cake' : 'Find the key and the plum cake';
   el('goal').textContent = `${levelOf(eyes.pos) ? 'First floor' : 'Ground floor'} · ${goal}`;
   el('chappals').textContent = String(me.chappals);
   const items = [me.oil && `oil can ×${me.oil}`, me.bone && `bone ×${me.bone}`, state.snacks && `snacks eaten ${state.snacks}`].filter(Boolean);
@@ -570,18 +639,23 @@ function drawHud() {
 
 function showEnd(game: Game) {
   const over = game.over!;
-  el('name-row').hidden = true;
+  go('end');
   el('title').textContent = over.win ? (game.cousins.length > 1 ? 'The cousins got the cake!' : 'You got the cake!') : 'Caught out';
-  el('message').textContent = over.win ? `${over.reason} ${'★'.repeat(over.stars)}${'☆'.repeat(3 - over.stars)} · ${scoreOf(game)} points` : over.reason;
-  el('useMic').textContent = 'Play again';
-  el('useMic').hidden = mirror !== null; // only the host starts another night
-  el('useKeys').hidden = true;
-  el('overlay').classList.remove('showcase');
-  el('look-panel').hidden = true;
+  el('message').textContent = over.win ? `${over.reason} ${'★'.repeat(over.stars)}${'☆'.repeat(3 - over.stars)} ${scoreOf(game)} points` : over.reason;
+  el('again').hidden = mirror !== null; // only the host starts another night
+  el('menu').textContent = room ? 'Back to the room' : 'Back to the menu';
+  el('end-note').textContent = '';
   el('overlay').hidden = false;
   showRoom();
   void showDiary(game);
 }
+el('again').addEventListener('click', () => start());
+el('menu').addEventListener('click', () => {
+  state = newGame(); // the cousin back at the gate; a guest gets the real next night from the host
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  go(room ? 'lobby' : 'home');
+  showRoom();
+});
 
 // ----- The films: the story before the first night, and the happy ending after a win -----
 interface Film { kind: 'intro' | 'outro'; time: number; heard: number; diaryAt: number; doneAt: number }
@@ -677,17 +751,17 @@ function tickFilm(dt: number) {
   return now.shot;
 }
 
-/** The play button. A guest waits here until the host starts. */
+/** Starts a night. In a room only the host does this, and everyone sees the story first. */
 function start(afterIntro = false) {
   // The story plays once for someone alone, and every night in a room: the host tells everyone to watch.
   if (!afterIntro && !mirror && (room || !introSeen)) {
-    if (room?.host) room.send(JSON.stringify({ type: 'intro' }));
+    if (room) room.send(JSON.stringify({ type: 'intro' }));
     return playIntro();
   }
-  if (mirror) {
-    ready = true;
-    el('useMic').hidden = el('useKeys').hidden = true;
+  if (mirror) { // a guest whose story ended first
+    go('lobby');
     showRoom();
+    el('waiting').textContent = 'The night is about to begin…';
     return;
   }
   const game = newGame();
@@ -731,27 +805,31 @@ function sound() {
   void sfx.resume();
 }
 
-let micChosen: boolean | null = null;
-el('useMic').addEventListener('click', async () => {
-  sound();
-  if (micChosen === null) {
-    micChosen = true;
-    el('message').textContent = 'Stay quiet for 3 seconds while we listen to your room…';
-    el('useMic').hidden = el('useKeys').hidden = true;
+/** Asks for the microphone and measures how quiet the room is. The game works without one. */
+async function useMicrophone(say: (line: string) => void) {
+  if (!mic) {
+    say('Allow the microphone, then stay quiet for 3 seconds while we listen to your room…');
     try {
       mic = await startMic();
     } catch (error) {
       console.warn('Microphone unavailable', error);
-      micChosen = false;
-      el('message').textContent = 'No microphone. Hold N to make noise instead.';
-      el('useKeys').hidden = false;
-      return;
+      return say('No microphone, so hold N to make noise instead.');
     }
-    el('useMic').hidden = false;
   }
+  say('Your microphone is on and will be your noise meter. Only a spoken excuse, if you are caught, may leave this laptop to be judged.');
+}
+el('useMic').addEventListener('click', async () => {
+  sound();
+  const buttons = ['useMic', 'useKeys'].map((id) => el(id) as HTMLButtonElement);
+  buttons.forEach((b) => { b.disabled = true; });
+  await useMicrophone((line) => { el('note').textContent = line; });
+  buttons.forEach((b) => { b.disabled = false; });
+  if (mic && screen === 'solo') start();
+});
+el('useKeys').addEventListener('click', () => {
+  sound();
   start();
 });
-el('useKeys').addEventListener('click', () => { sound(); micChosen = false; start(); });
 
 let spectated = { id: '', pos: { x: 0, y: 0 }, facing: 0 }; // the cousin being watched, eased between the host's updates
 
@@ -769,13 +847,24 @@ function draw(dt: number, shot?: Parameters<typeof view.render>[3]) {
   el('map').style.visibility = film || shot ? 'hidden' : '';
 }
 
-showRoom();
-// The landing page sends invited players here with ?join=CODE.
-const joinCode = new URLSearchParams(location.search).get('join')?.toUpperCase();
-if (joinCode && /^[A-HJ-NP-Z]{4}$/.test(joinCode)) {
-  (el('code') as HTMLInputElement).value = joinCode;
-  joinRoom();
+if (!hasRooms) {
+  (el('go-multi') as HTMLButtonElement).disabled = true;
+  el('go-multi').querySelector('small')!.textContent = 'Not switched on for this site yet';
 }
+try { nameInput.value = localStorage.getItem('appachan.name') ?? ''; } catch { /* private mode: fine */ }
+// Changing the graphics reloads the page; come back to the same screen.
+const screenBefore = sessionStorage.getItem('appachan.screen');
+sessionStorage.removeItem('appachan.screen');
+go(screenBefore === 'solo' || (screenBefore === 'multi' && hasRooms) ? screenBefore : 'home');
+// The landing page and invite links send players here with ?join=CODE. They still give their name first.
+const joinCode = new URLSearchParams(location.search).get('join')?.toUpperCase();
+if (hasRooms && joinCode && ROOM_CODE.test(joinCode)) {
+  go('multi');
+  codeInput.value = joinCode;
+  (myName() ? el('join') : nameInput).focus();
+}
+checkNames();
+//@@
 view.engine.runRenderLoop(() => {
   // Cap the step so a background tab cannot teleport anyone through a wall.
   const dt = Math.min(view.engine.getDeltaTime() / 1000, 0.05);

@@ -1,6 +1,6 @@
 // Resolution Roulette: rooms, connections and the tin. It runs on Lambda (infra/lambda/roulette.ts) and in the dev server
 // (web/tools/roulette-dev.ts). Every change is read, applied, and written back only if nobody else wrote in between.
-import { comeBack, drop, enter, makeCapsule, newRoom, play, viewCapsule, viewFor, voteKept, type Capsule, type Random, type Room } from './game';
+import { comeBack, drop, enter, makeCapsule, newRoom, play, stepForward, viewCapsule, viewFor, type Capsule, type Random, type Room } from './game';
 import type { Prophet } from './host';
 import { CAPSULE_ID, MAX_NAME, ROULETTE_CODE, type ClientMessage, type ServerMessage } from './protocol';
 
@@ -40,7 +40,8 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
       if (room.phase === 'sealed' && before !== 'sealed') await store.put(tinKey(room.capsule), makeCapsule(room), 0);
       if (await store.put(roomKey(code), room, saved.version, ROOM_MS)) {
         await show(room, saved.version + 1, post);
-        if (room.phase === 'scores' && before !== 'scores') await foretell(room, post);
+        // Asked as soon as the writing is done, so the answer is there long before the lid goes on.
+        if (room.phase === 'guess' && before === 'write') await foretell(room, post);
         return true;
       }
       await new Promise((r) => setTimeout(r, 10 + Math.random() * 40 * (tries + 1)));
@@ -58,11 +59,11 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
   async function foretell(room: Room, post: Post) {
     if (!prophet) return;
     const told = await prophet(room.players.map((p) => ({
-      id: p.id, name: p.name, own: p.own ?? '', fromFriends: room.cards.filter((c) => c.target === p.id).map((c) => c.text),
+      id: p.id, name: p.name, own: p.own ?? '', fromFriends: [...room.past, ...room.cards].filter((c) => c.target === p.id).map((c) => c.text),
     })), room.year);
     if (!told) return;
     await update(room.code, post, (r) => {
-      if (r.capsule !== room.capsule || (r.phase !== 'scores' && r.phase !== 'sealing')) return false;
+      if (r.capsule !== room.capsule || r.hand !== room.hand || r.phase === 'sealed') return false;
       r.prophecies = told;
       return true;
     });
@@ -135,7 +136,7 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
     for (let tries = 0; tries < 8; tries++) {
       const saved = id ? await store.get<Capsule>(tinKey(id)) : null;
       if (!saved) return tell(post, conn, { type: 'nothing', id });
-      const voted = m.type === 'kept' && voteKept(saved.value, m.voter, m.about, m.kept, now());
+      const voted = m.type === 'witness' && stepForward(saved.value, m.voter, m.about, m.on, now());
       if (voted && !(await store.put(tinKey(id), saved.value, saved.version))) continue;
       return tell(post, conn, viewCapsule(saved.value, now()));
     }
@@ -149,7 +150,7 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
       try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object' || Array.isArray(m) || m.type === 'alive') return;
       if (m.type === 'join') { await join(conn, m, post); return; }
-      if (m.type === 'capsule' || m.type === 'kept') { await capsule(conn, m, post); return; }
+      if (m.type === 'capsule' || m.type === 'witness') { await capsule(conn, m, post); return; }
       const seat = await store.get<{ code: string; id: string }>(connKey(conn));
       if (!seat) return;
       await update(seat.value.code, post, (room) => play(room, seat.value.id, m as unknown as ClientMessage, now(), random, secret));
@@ -158,16 +159,17 @@ export function createRoulette({ store, prophet, now = Date.now, random = fairRa
   };
 }
 
+export type Memory = Map<string, { json: string; version: number }>;
 /** Rooms that live in memory, for the dev server and the tests. Copies in and out, like a real database. */
-export function memoryStore(): Store {
-  const all = new Map<string, { json: string; version: number }>();
+export function memoryStore(all: Memory = new Map(), changed: () => void = () => {}): Store {
   return {
     async get(key) { const x = all.get(key); return x ? { value: JSON.parse(x.json), version: x.version } : null; },
     async put(key, value, version) {
       if ((all.get(key)?.version ?? 0) !== version) return false;
       all.set(key, { json: JSON.stringify(value), version: version + 1 });
+      changed();
       return true;
     },
-    async del(key) { all.delete(key); },
+    async del(key) { all.delete(key); changed(); },
   };
 }

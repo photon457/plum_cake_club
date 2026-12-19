@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { draw, GRACE_MS, GUESS_MS, seasonOf, SEAL_MS, TRIAL_MS } from '../../../shared/roulette/game';
+import { draw, GRACE_MS, GUESS_MS, REVEAL_MS, WRITE_MS, seasonOf, SEAL_MS, TRIAL_MS } from '../../../shared/roulette/game';
 import { openRouterProphet, readProphecies, type Prophet } from '../../../shared/roulette/host';
 import { HOUSE, type CapsuleView, type RoomView, type ServerMessage } from '../../../shared/roulette/protocol';
 import { createRoulette, memoryStore } from '../../../shared/roulette/server';
@@ -27,7 +27,7 @@ async function gather(...names: string[]) {
 }
 const writeAll = (names: string[]) => Promise.all(names.map((n) => send(n, { type: 'write', other: `other by ${n}`, own: `own by ${n}` })));
 /** A guess that is allowed, right or wrong. */
-const anyGuess = (c: string) => { const [a, b] = room(c).people; return send(c, { type: 'guess', target: a.id, author: b.id }); };
+const anyGuess = (c: string) => { const [a, b] = room(c).people; return send(c, { type: 'guess', card: room(c).card!.number, target: a.id, author: b.id }); };
 async function playCards(names: string[]) {
   while (room(names[0]).phase === 'guess') {
     await Promise.all(names.map(anyGuess));
@@ -79,7 +79,7 @@ describe('rooms', () => {
     await send('Anu', { type: 'start' });
     expect(room('Cia').phase).toBe('write');
     await send('y', { type: 'join', name: 'Late', room: code });
-    expect(refusal('y')).toMatch(/already started/);
+    expect(refusal('y')).toMatch(/middle of a round/);
     await send('z', { type: 'join', name: 'Z', room: 'ZZZZZ' });
     expect(refusal('z')).toMatch(/no room/);
   });
@@ -138,7 +138,7 @@ describe('a round', () => {
       expect(raw).not.toMatch(/own by|token|"author"|"conn"|"target"/);
       expect(v.card!.mine).toBe(v.card!.text === `other by ${n}`);
     }
-    await send('Anu', { type: 'guess', target: room('Anu').people[0].id, author: room('Anu').people[1].id });
+    await send('Anu', { type: 'guess', card: 1, target: room('Anu').people[0].id, author: room('Anu').people[1].id });
     expect(JSON.stringify(room('Ben'))).not.toMatch(/"author"|"target"/); // nor what others guessed
     expect(JSON.stringify(heard)).not.toContain('own by');
   });
@@ -159,7 +159,7 @@ describe('a round', () => {
         for (const n of names) {
           const target = writesFor[author];
           const bad = names.map((x) => ids[x]).find((id) => id !== ids[author] && id !== target)!;
-          await send(n, { type: 'guess', target, author: n === wrong || n === author ? bad : ids[author] });
+          await send(n, { type: 'guess', card: room(n).card!.number, target, author: n === wrong || n === author ? bad : ids[author] });
         }
         for (const n of others) expected[ids[n]].detective += n === wrong ? 1 : 3;
         expected[ids[author]].liar += 1;
@@ -167,13 +167,13 @@ describe('a round', () => {
         expect(a).toMatchObject({ target: writesFor[author], author: ids[author], fooled: 1 });
         expect(a.results.some((r) => r.id === ids[author])).toBe(false);
         // Only the person it is for can judge it.
-        await send(author, { type: 'verdict', verdict: 'fair' });
+        await send(author, { type: 'verdict', card: room('Anu').card!.number, verdict: 'fair' });
         expect(room('Anu').card!.answer!.verdict).toBeUndefined();
-        await send(names.find((n) => ids[n] === writesFor[author])!, { type: 'verdict', verdict: 'slander' });
+        await send(names.find((n) => ids[n] === writesFor[author])!, { type: 'verdict', card: room('Anu').card!.number, verdict: 'slander' });
         expect(room('Anu').card!.answer!.verdict).toBe('slander');
       } else {
         decoys++;
-        for (const n of names) await send(n, { type: 'guess', target: ids.Anu, author: HOUSE });
+        for (const n of names) await send(n, { type: 'guess', card: room(n).card!.number, target: ids.Anu, author: HOUSE });
         for (const r of room('Anu').card!.answer!.results) expected[r.id].detective += r.points;
         expect(room('Anu').card!.answer!.results.every((r) => r.author)).toBe(true);
       }
@@ -194,7 +194,7 @@ describe('a round', () => {
     expect(room('a')).toMatchObject({ phase: 'guess', card: { of: 9 } });
     for (const raw of ['nope', '[]', 'null', '{"type":"guess","target":{"$ne":1}}', 'x'.repeat(9000)]) await game.receive('a', raw, post);
     const me = room('a').you;
-    await send('a', { type: 'guess', target: me, author: me });
+    await send('a', { type: 'guess', card: 1, target: me, author: me });
     expect(room('a').card!.guess).toBeUndefined();
     await Promise.all(eight.map(anyGuess));
     expect(room('a').phase).toBe('reveal');
@@ -209,6 +209,83 @@ describe('a round', () => {
     time += GUESS_MS;
     await send('Ben', { type: 'poke' });
     expect(room('Anu')).toMatchObject({ phase: 'reveal', card: { answer: { results: [] } } });
+  });
+
+  it('keeps half-finished writing, but only at the very end', async () => {
+    await gather(...names);
+    await send('Anu', { type: 'start' });
+    await writeAll(names.slice(1));
+    await send('Anu', { type: 'write', other: 'nearly', own: '', late: true });
+    expect(room('Anu').phase).toBe('write');
+    time += WRITE_MS - 2000;
+    await send('Anu', { type: 'write', other: 'nearly', own: '', late: true });
+    expect(room('Anu')).toMatchObject({ phase: 'guess', card: { of: 5 } });
+  });
+
+  it('does not let a late guess land on the next slip, and moves on if the host has gone quiet', async () => {
+    await gather(...names);
+    await send('Anu', { type: 'start' });
+    await writeAll(names);
+    await Promise.all(names.map(anyGuess));
+    expect(room('Ben').phase).toBe('reveal');
+    time += REVEAL_MS;
+    await send('Ben', { type: 'poke' });
+    expect(room('Ben')).toMatchObject({ phase: 'guess', card: { number: 2 } });
+    const [a, b] = room('Ben').people;
+    await send('Ben', { type: 'guess', card: 1, target: a.id, author: b.id });
+    expect(room('Ben').card!.guess).toBeUndefined();
+  });
+
+  it('pays double for a guess sworn on, once a round, and tells nobody before the reveal', async () => {
+    await gather(...names);
+    await send('Anu', { type: 'start' });
+    const ids = Object.fromEntries(names.map((n) => [n, room(n).you])), writesFor = Object.fromEntries(names.map((n) => [n, room(n).writeFor!]));
+    await writeAll(names);
+    const writer = () => names.find((n) => room('Anu').card!.text === `other by ${n}`);
+    while (!writer()) { await Promise.all(names.map(anyGuess)); await send('Anu', { type: 'next' }); }
+    const w = writer()!, card = room('Anu').card!.number, target = writesFor[w], [right, wrong, plain] = names.filter((n) => n !== w);
+    const bad = Object.values(ids).find((id) => id !== ids[w] && id !== target)!;
+    const before = Object.fromEntries(names.map((n) => [n, 0]));
+    await send(right, { type: 'guess', card, target, author: ids[w], sure: true });
+    expect(JSON.stringify(room(plain))).not.toContain('sure');
+    await send(wrong, { type: 'guess', card, target, author: bad, sure: true });
+    await send(plain, { type: 'guess', card, target, author: bad });
+    await send(w, { type: 'guess', card, target, author: bad });
+    const a = room('Anu').card!.answer!, points = (n: string) => a.results.find((r) => r.id === ids[n])?.points ?? before[n];
+    expect([points(right), points(wrong), points(plain)]).toEqual([5, 1, 1]);
+    expect(a).toMatchObject({ fooled: 2, earned: 3, bluff: bad });
+    expect(room(right).card!.canSwear).toBe(false);
+    expect(room(plain).card!.canSwear).toBe(true);
+    await send('Anu', { type: 'next' });
+    if (room('Anu').phase !== 'guess') return;
+    const [x, y] = room(right).people;
+    await send(right, { type: 'guess', card: card + 1, target: x.id, author: y.id, sure: true });
+    expect(room(right).card!.guess!.sure).toBeUndefined();
+  });
+
+  it('can draw names again into the same tin, and lets a latecomer in between', async () => {
+    const code = await gather(...names);
+    await send('Anu', { type: 'start' });
+    const first = Object.fromEntries(names.map((n) => [n, room(n).writeFor!]));
+    await writeAll(names);
+    await playCards(names);
+    const scores = room('Anu').scores!;
+    await send('Eva', { type: 'join', name: 'Eva', room: code });
+    expect(room('Eva').phase).toBe('scores');
+    await send('Anu', { type: 'more' });
+    for (const n of names) { expect(room(n)).toMatchObject({ phase: 'write', hand: 2, needOwn: false }); expect(room(n).writeFor).not.toBe(first[n]); }
+    expect(room('Eva').needOwn).toBe(true);
+    await Promise.all(names.map((n) => send(n, { type: 'write', other: `again by ${n}`, own: '' })));
+    await send('Eva', { type: 'write', other: 'again by Eva', own: 'own by Eva' });
+    await playCards([...names, 'Eva']);
+    const total = (s: typeof scores) => s.reduce((sum, p) => sum + p.detective + p.liar, 0);
+    expect(total(room('Anu').scores!)).toBeGreaterThan(total(scores));
+    await send('Anu', { type: 'seal' });
+    time = Math.max(time + SEAL_MS, room('Anu').opensAt);
+    await send('Anu', { type: 'poke' });
+    await send('Anu', { type: 'capsule', id: room('Anu').capsule });
+    const raw = JSON.stringify(tin('Anu'));
+    for (const n of names) for (const what of ['own', 'other', 'again']) expect(raw).toContain(`${what} by ${n}`);
   });
 
   it('hides the authors with two decoys when only three play', async () => {
@@ -231,14 +308,16 @@ describe('the tin', () => {
     await send('Anu', { type: 'seal' });
   }
 
-  it('belongs to the coming year, and opens on its last day in India', () => {
-    const last = Date.parse('2027-12-31T00:00:00+05:30');
-    for (const when of ['2026-12-01T00:00:00+05:30', '2026-12-31T23:59:00+05:30', '2027-01-01T00:01:00+05:30', '2027-06-01T00:00:00+05:30']) {
-      expect(seasonOf(Date.parse(when))).toEqual({ year: 2027, opensAt: last });
-    }
+  it('opens as the next year begins in India', () => {
+    const on = (when: string) => { const s = seasonOf(Date.parse(when)); return [s.year, s.opensAt]; };
+    const y2027 = Date.parse('2027-01-01T00:00:00+05:30'), y2028 = Date.parse('2028-01-01T00:00:00+05:30');
+    expect(on('2026-12-19T12:00:00+05:30')).toEqual([2027, y2027]);
+    expect(on('2026-12-31T23:59:00+05:30')).toEqual([2027, y2027]);
+    expect(on('2027-01-01T00:01:00+05:30')).toEqual([2027, y2028]); // for the year that has just begun
+    expect(on('2027-12-05T00:00:00+05:30')).toEqual([2028, y2028]);
   });
 
-  it('stays shut until the server says so, then shows everything and takes votes', async () => {
+  it('stays shut until the server says so, then shows everything and takes promises', async () => {
     await seal();
     time += SEAL_MS;
     await send('Ben', { type: 'poke' });
@@ -247,32 +326,36 @@ describe('the tin', () => {
     await send('later', { type: 'capsule', id });
     expect(tin('later').open).toBe(false);
     expect(JSON.stringify(tin('later'))).not.toMatch(/own|prophecy|other by|author/);
-    await send('later', { type: 'kept', id, voter: 'p1', about: 'p2', kept: true });
+    await send('later', { type: 'witness', id, voter: 'p1', about: 'p2', on: true });
     time = tin('later').opensAt - 1;
     await send('later', { type: 'capsule', id });
     expect(tin('later').open).toBe(false);
     time += 1;
     await send('later', { type: 'capsule', id });
     const anu = tin('later').people.find((p) => p.name === 'Anu')!;
-    expect(anu).toMatchObject({ own: 'own by Anu', kept: {} });
+    expect(anu).toMatchObject({ own: 'own by Anu', witnesses: [] });
     expect(anu.prophecy).toContain('Anu');
-    await send('later', { type: 'kept', id, voter: 'p1', about: 'p2', kept: true });
-    await send('later', { type: 'kept', id, voter: 'p2', about: 'p2', kept: true });
-    expect(tin('later').people.find((p) => p.id === 'p2')!.kept).toEqual({ p1: true });
+    await send('later', { type: 'witness', id, voter: 'p1', about: 'p2', on: true });
+    await send('later', { type: 'witness', id, voter: 'p2', about: 'p2', on: true });
+    expect(tin('later').people.find((p) => p.id === 'p2')!.witnesses).toEqual(['p1']);
+    await send('later', { type: 'witness', id, voter: 'p1', about: 'p2', on: false });
+    expect(tin('later').people.find((p) => p.id === 'p2')!.witnesses).toEqual([]);
     await send('later', { type: 'capsule', id: 'f'.repeat(32) });
     expect(heard.later.at(-1)!.type).toBe('nothing');
   });
 
-  it('waits for midnight when it is close, unless the host is impatient', async () => {
-    time = Date.parse('2026-12-31T23:50:00+05:30');
+  it('sealed just before midnight, opens at midnight and not before', async () => {
+    time = Date.parse('2026-12-31T23:59:50+05:30');
     await seal();
-    const midnight = Date.parse('2027-01-01T00:00:00+05:30');
-    expect(room('Anu')).toMatchObject({ phase: 'sealing', midnight: true, sealAt: midnight });
-    await send('Anu', { type: 'poke' });
-    expect(room('Anu').phase).toBe('sealing');
-    time = midnight;
+    time += SEAL_MS;
     await Promise.all(names.map((n) => send(n, { type: 'poke' })));
-    expect(room('Anu')).toMatchObject({ phase: 'sealed', year: 2027 });
+    const id = room('Anu').capsule!;
+    expect(room('Anu')).toMatchObject({ phase: 'sealed', opensAt: Date.parse('2027-01-01T00:00:00+05:30') });
+    await send('Anu', { type: 'capsule', id });
+    expect(tin('Anu').open).toBe(false);
+    time = Date.parse('2027-01-01T00:00:00+05:30');
+    await send('Anu', { type: 'capsule', id });
+    expect(tin('Anu').open).toBe(true);
   });
 
   it('can be tried out, opening after a minute, and the same people can play again', async () => {

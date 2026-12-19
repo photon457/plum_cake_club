@@ -11,7 +11,6 @@ function pack(g: Game, difficulty: Difficulty, cues: Cue[]) {
   return {
     seed: g.seed, difficulty, time: g.time, message: g.message, messageLeft: g.messageLeft, hasKey: g.hasKey, snacks: g.snacks, fuseOff: g.fuseOff, lights: g.lights, over: g.over,
     events: g.events, clanks: g.clanks, cues, dog: g.dog, cat: g.cat,
-    kunjumon: { pos: g.kunjumon.pos, facing: g.kunjumon.facing, wanting: g.kunjumon.wanting, fed: g.kunjumon.fed },
     adults: g.adults.map(({ id, pos, facing, state, wake }) => ({ id, pos, facing, state, wake })),
     tins: g.tins.map((t) => ({ spot: t.spot.id, opened: t.opened })),
     taken: g.pickups.map((p) => p.taken),
@@ -65,7 +64,6 @@ export function createMirror(myId: string) {
       Object.assign(g, { time, message: text, messageLeft, hasKey, snacks, fuseOff, lights, over, events, clanks, dog, cat });
       s.taken.forEach((taken, i) => { if (g.pickups[i]) g.pickups[i].taken = taken; });
       s.oiled.forEach((oiled, i) => { if (g.objects[i]) g.objects[i].oiled = oiled; });
-      Object.assign(g.kunjumon, { wanting: s.kunjumon.wanting, fed: s.kunjumon.fed });
       for (const a of g.adults) {
         const real = s.adults.find((x) => x.id === a.id);
         if (real) Object.assign(a, { state: real.state, wake: real.wake });
@@ -91,7 +89,6 @@ export function createMirror(myId: string) {
         const real = latest.adults.find((x) => x.id === a.id);
         if (real) ease(a, real, dt);
       }
-      ease(game.kunjumon, latest.kunjumon, dt);
     },
   };
 }

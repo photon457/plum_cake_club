@@ -8,7 +8,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const GAMES = ['appachan', 'roulette', 'kriskrill'];
+const GAMES = ['appachan', 'roulette', 'kriskrill', 'imposter'];
 const APP = 'family-games', BRANCH = 'main', REGION = 'ap-southeast-2';
 process.chdir(import.meta.dirname);
 

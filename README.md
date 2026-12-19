@@ -1,6 +1,6 @@
 # Family Games
 
-One site, one folder for each part: `landing/` (the front page), `appachan/`, `roulette/` and `kriskrill/`. Each has its own README.
+One site, one folder for each part: `landing/` (the front page), `appachan/`, `roulette/`, `kriskrill/` and `imposter/`. Each has its own README.
 
 ## Put it online
 

@@ -16,6 +16,8 @@ The links expect the games on these ports, set in `web/.env.development`. Start 
 ```powershell
 npm --prefix appachan/web run dev -- --port 5173
 npm --prefix roulette/web run dev -- --port 5175
+npm --prefix kriskrill/web run dev -- --port 5174
+npm --prefix imposter/web run dev -- --port 5177
 ```
 
 For the live site the links are in `web/.env.production`. Variables set on the host (such as Amplify) win over both files.

@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Family Games: Christmas games for the whole family</title>
-  <meta name="description" content="Christmas games your whole family can play together in the browser, wherever everyone is tonight. First up: Don't Wake Appachan." />
+  <meta name="description" content="Christmas games your whole family can play together in the browser, wherever everyone is tonight. Play Don't Wake Appachan and Resolution Roulette." />
   <meta property="og:title" content="Family Games" />
   <meta property="og:description" content="Christmas games your whole family can play together, wherever everyone is tonight." />
   <meta property="og:image" content="/assets/landing/og-image.jpg" />
@@ -64,8 +64,22 @@
       </div>
     </section>
 
+    <section class="resolve" id="roulette" aria-labelledby="resolve-title">
+      <div class="tin" data-lid="off" aria-hidden="true">
+        <img src="/assets/landing/tin.webp" width="900" height="900" alt="" loading="lazy" />
+        <div class="slips"></div>
+        <img class="tin-front" src="/assets/landing/tin.webp" width="900" height="900" alt="" loading="lazy" />
+      </div>
+      <div>
+        <h2 id="resolve-title">Resolution Roulette</h2>
+        <p>Write a New Year resolution for a friend and guess who wrote yours. Then everything goes into a biscuit tin, sealed until the last day of next year.</p>
+        <a class="button" href="/roulette/">Play now</a>
+        <p class="players">For 3 to 8 people, each on their own phone.</p>
+      </div>
+    </section>
+
     <section class="soon" aria-labelledby="soon-title">
-      <h2 id="soon-title">Five more are on the way</h2>
+      <h2 id="soon-title">Four more are on the way</h2>
       <div class="garland" aria-hidden="true"></div>
       <ul class="ornaments">
         <li>
@@ -77,11 +91,6 @@
           <div class="hang"><img src="/assets/landing/baubles.webp" alt="" loading="lazy" /></div>
           <h3>Find the Grinch</h3>
           <p>Everyone knows the secret word except one. Give a clue, then vote out the bluffer.</p>
-        </li>
-        <li>
-          <div class="hang"><img src="/assets/landing/scroll.webp" alt="" loading="lazy" /></div>
-          <h3>Resolution Roulette</h3>
-          <p>Write resolutions for each other, then guess who wrote yours.</p>
         </li>
         <li>
           <div class="hang"><img src="/assets/landing/clock.webp" alt="" loading="lazy" /></div>
@@ -98,7 +107,7 @@
 
     <section class="how" id="how" aria-labelledby="how-title">
       <div>
-        <h2 id="how-title">How to play</h2>
+        <h2 id="how-title">How to play Don’t Wake Appachan</h2>
         <ol>
           <li><h3>Open a room</h3><p>One of you creates it and sends the four-letter code to the family group.</p></li>
           <li><h3>Turn on your microphones</h3><p>The game measures how loud you are. It only sends a recording if you get caught and have to say your excuse.</p></li>
@@ -107,12 +116,12 @@
       </div>
       <form class="join" id="join" action="/appachan/" novalidate>
         <h2>Got a room code?</h2>
-        <label for="code">Type the four letters you were sent</label>
+        <label for="code">Type the letters you were sent</label>
         <div class="join-row">
-          <input id="code" name="join" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
+          <input id="code" name="join" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help" />
           <button class="button">Join the room</button>
         </div>
-        <p id="code-help" role="status">Play on a laptop with a keyboard and a mouse.</p>
+        <p id="code-help" role="status">Four letters open Don’t Wake Appachan, on a laptop. Five open Resolution Roulette, on your phone.</p>
       </form>
     </section>
 

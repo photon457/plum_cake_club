@@ -40,6 +40,14 @@ await save(sharp(`${IN}/digits.png`), 'digits', 2400, 80);
 await save(sharp(`${IN}/rocket.png`), 'rocket', 360);
 await save(sharp(`${IN}/bottle.png`), 'bottle', 360);
 
+// The biscuit tin and its lid keep one frame, so the lid fits.
+await save(sharp(`${IN}/tin.png`), 'tin', 900);
+await save(sharp(`${IN}/lid.png`), 'lid', 900);
+await save(sharp(`${IN}/seal.png`), 'seal', 320);
+await save((await trimmed('slip')).img(), 'slip', 360);
+// Appachan's face, for the games he hosts.
+await save(sharp(await sharp(`${IN}/appachan.png`).resize({ width: 1150 }).extract({ left: 270, top: 90, width: 520, height: 520 }).png().toBuffer()), 'appachan-face', 260);
+
 // Link preview picture.
 const bg = sharp({ create: { width: 1200, height: 630, channels: 3, background: '#4d060b' } });
 const him = await sharp(`${IN}/appachan.png`).resize({ height: 620 }).toBuffer();

@@ -122,12 +122,23 @@ code.addEventListener('input', () => { code.removeAttribute('aria-invalid'); hel
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   const value = code.value.trim().toUpperCase();
-  // Same alphabet as the relay: four letters, never I or O.
-  if (/^[A-HJ-NP-Z]{4}$/.test(value)) { location.assign(`/appachan/?join=${value}`); return; }
+  // Never I or O. Four letters is a room for Don't Wake Appachan, five is one for Resolution Roulette.
+  if (/^[A-HJ-NP-Z]{4,5}$/.test(value)) { location.assign(`/${value.length === 4 ? 'appachan' : 'roulette'}/?join=${value}`); return; }
   help.className = 'bad';
-  help.textContent = value.length < 4 ? 'A room code has four letters. Check the message you were sent.' : 'Room codes are only letters, and never I or O. Check the message you were sent.';
+  help.textContent = value.length < 4 ? 'A room code has four or five letters. Check the message you were sent.' : 'Room codes are only letters, and never I or O. Check the message you were sent.';
   code.setAttribute('aria-invalid', 'true');
   code.focus();
 });
+
+// ---------------------------------------------------------------- the biscuit tin: slips drop in when you reach it
+new IntersectionObserver(([e], watch) => {
+  if (!e.isIntersecting) return;
+  watch.disconnect();
+  [[-17, 78, 4], [15, 101, 3], [1, 66, 0], [-6, 110, -2], [9, 86, 2]].forEach(([x, turn, sink], i) => setTimeout(() => {
+    const slip = Object.assign(new Image(360, 232), { src: '/assets/landing/slip.webp', alt: '' });
+    slip.style.cssText = `--x: ${x}%; --turn: ${turn}deg; --sink: ${sink}%`;
+    $('.resolve .slips').append(slip);
+  }, still.matches ? 0 : i * 260));
+}, { threshold: 0.6 }).observe($('.resolve .tin'));
 
 startCountdown(still.matches);

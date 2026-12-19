@@ -1,12 +1,14 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { rouletteDev } from './tools/roulette-dev';
 
-// Two pages: the landing page at "/" and the game at "/appachan/".
+// Three pages: the landing page at "/", and the games at "/appachan/" and "/roulette/".
 // The game's models load before it starts, so top-level await is used in main.ts.
 export default defineConfig({
+  plugins: [rouletteDev()],
   build: {
     target: 'esnext',
-    rollupOptions: { input: { landing: resolve(__dirname, 'index.html'), appachan: resolve(__dirname, 'appachan/index.html') } },
+    rollupOptions: { input: { landing: resolve(__dirname, 'index.html'), appachan: resolve(__dirname, 'appachan/index.html'), roulette: resolve(__dirname, 'roulette/index.html') } },
   },
   esbuild: { target: 'esnext' },
   optimizeDeps: { esbuildOptions: { target: 'esnext' } },

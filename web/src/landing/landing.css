@@ -1,4 +1,5 @@
 @import '../design/base.css';
+@import '../design/tin.css';
 
 :root { --gutter: clamp(20px, 6vw, 96px); }
 
@@ -77,15 +78,20 @@ a { color: inherit; }
 .stage.loud .hint-soft { display: none; }
 .stage.loud .hint-loud { display: inline; }
 
+/* ---------- the second game: the tin */
+.resolve { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(30px, 6vw, 110px); align-items: center; max-width: 1400px; margin: 0 auto; padding: clamp(80px, 14vh, 160px) var(--gutter) clamp(30px, 6vh, 70px); }
+.resolve .tin { width: min(100%, 78svh); justify-self: center; margin-block: -6% -8%; }
+.resolve p { max-width: 40ch; margin: .8em 0 1.3em; }
+.resolve .players { margin: 1em 0 0; font-size: 1.1rem; color: var(--blush); }
+
 /* ---------- coming soon: ornaments on one garland */
 .soon { position: relative; padding: clamp(80px, 12vh, 140px) 0 clamp(80px, 12vh, 130px); overflow: clip; }
 .soon h2 { text-align: center; padding: 0 var(--gutter); }
 .garland { position: relative; z-index: 1; height: clamp(90px, 11.5vw, 210px); margin-top: 36px; background: url('/assets/landing/garland.webp') center / auto 100% repeat-x; filter: drop-shadow(0 14px 14px #20020499); }
-.ornaments { --drop: 60px; list-style: none; margin: calc(clamp(90px, 11.5vw, 210px) * -.5) auto 0; padding: 0 clamp(20px, 3vw, 48px); max-width: 1480px; display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(18px, 2.4vw, 40px); text-align: center; }
+.ornaments { --drop: 60px; list-style: none; margin: calc(clamp(90px, 11.5vw, 210px) * -.5) auto 0; padding: 0 clamp(20px, 3vw, 48px); max-width: 1480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(18px, 2.4vw, 40px); text-align: center; }
 .ornaments li:nth-child(2) { --drop: 150px; }
 .ornaments li:nth-child(3) { --drop: 90px; }
 .ornaments li:nth-child(4) { --drop: 170px; }
-.ornaments li:nth-child(5) { --drop: 75px; }
 .hang { padding-top: calc(var(--drop) + clamp(30px, 5vw, 90px)); transform-origin: 50% 0; transform: rotate(var(--swing, 0deg)); position: relative; margin-bottom: 22px; }
 .hang::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: calc(var(--drop) + clamp(30px, 5vw, 90px) + 4px); background: linear-gradient(transparent, var(--brass) 40px); }
 /* no loop on the chimney: its string runs down between the boots into the snow */
@@ -134,10 +140,6 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
 
 /* ---------- smaller screens */
 @media (max-width: 1000px) {
-  .ornaments { grid-template-columns: repeat(6, 1fr); row-gap: 20px; max-width: 760px; }
-  .ornaments li { grid-column: span 2; }
-  .ornaments li:nth-child(4) { grid-column: 2 / span 2; }
-  .ornaments li:nth-child(n + 4) { --drop: 40px; }
   .how { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) and (min-height: 501px), (max-aspect-ratio: 1/1) {
@@ -147,6 +149,8 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .hero-text p { margin: .7em 0 1em; }
   .appachan { position: relative; right: auto; bottom: 0; flex: 1 1 0; align-self: center; width: auto; max-width: 100%; height: 0; min-height: 250px; margin-top: 14px; object-fit: contain; object-position: 50% 100%; }
   .sky { left: auto; right: calc(var(--gutter) + 4px); top: 76px; width: min(24vw, 15svh); }
+  .resolve { grid-template-columns: 1fr; gap: 10px; padding-top: 70px; }
+  .resolve .tin { width: min(84%, 46svh); }
   .night { height: 250vh; }
   .room { --h: 62svh; }
   .stage { background: #470509; }
@@ -161,10 +165,8 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .join-row > * { flex: 1 1 100%; text-align: center; }
   .nav nav a:not(:last-child) { display: none; }
   .ornaments { grid-template-columns: 1fr 1fr; }
-  .ornaments li { grid-column: auto; --drop: 30px; }
+  .ornaments li { --drop: 30px; }
   .ornaments li:nth-child(even) { --drop: 78px; }
-  .ornaments li:nth-child(4) { grid-column: auto; }
-  .ornaments li:nth-child(5) { grid-column: 1 / -1; justify-self: center; max-width: 60%; }
   .launch { right: 2vw; }
   .how ol li { padding-left: 58px; }
   .how ol li::before { width: 36px; }

@@ -1,6 +1,6 @@
 # The landing page's felt figures. Headless, one or more scenes per run:
 #   blender -b -P tools/felt_scenes.py -- appachan [draft]
-# Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle
+# Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle tin lid seal slip
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feltlib
@@ -498,6 +498,65 @@ def bottle(q):
     rocket_view('bottle', q)
 
 
+def tin_view(name, q):
+    """The tin and its lid share one frame, seen from 25 degrees above, so the lid fits when laid on top."""
+    studio((0, 0, 0.9), 1.15); a = R(25)
+    cam = camera((0, -20 * math.cos(a), 0.95 + 20 * math.sin(a)), (0, 0, 0.95)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 4.4
+    render(name, 1000, 1000, 128 if q else 32, scale=100 if q else 45)
+
+
+def star(loc, r, m, rot=(0, 0, 0)):
+    with group(loc, rot):
+        for k in range(4):
+            a = k * math.pi / 4; s = r if k % 2 == 0 else r * 0.62
+            rope([(s * math.cos(a), 0, s * math.sin(a)), (0, -0.015, 0), (-s * math.cos(a), 0, -s * math.sin(a))], 0.035, m, hairy=0.01, lump=0)
+
+
+def tin(q):
+    """The biscuit tin every house keeps and nobody may open."""
+    lathe((0, 0, 0), [(0, 0), (1.5, 0), (1.58, 0.05), (1.6, 0.12), (1.6, 0.5), (1.6, 1), (1.6, 1.42), (1.58, 1.5), (1.52, 1.5), (1.49, 1.4), (1.48, 0.7), (1.45, 0.14), (0, 0.12)], mat(RED), steps=96, hairy=0.022, lump=0.02)
+    lathe((0, 0, 0.38), [(1.605, 0), (1.63, 0.03), (1.63, 0.6), (1.605, 0.63)], mat(CREAM), steps=96, hairy=0.018, lump=0.02)
+    for z in (0.36, 1.03): ring((0, 0, z), 1.615, 0.035, mat(GOLD), hairy=0.014, lump=0)
+    for k in range(16):
+        a = k * math.tau / 16 + R(11.25)
+        star((1.64 * math.cos(a), 1.64 * math.sin(a), 0.69), 0.17, mat(RED if k % 2 else FIR), (0, 0, a + R(90)))
+    tin_view('tin', q)
+
+
+def lid(q):
+    lathe((0, 0, 1.3), [(1.63, 0), (1.7, 0.02), (1.71, 0.1), (1.71, 0.3), (1.66, 0.4), (1.5, 0.44), (0.8, 0.46), (0, 0.46)], mat(RED), steps=96, hairy=0.022, lump=0.02)
+    ring((0, 0, 1.34), 1.7, 0.04, mat(GOLD), hairy=0.014, lump=0)
+    ring((0, 0, 1.75), 1.3, 0.04, mat(GOLD), hairy=0.014, lump=0)
+    with group((0, 0, 1.78), (R(-90), 0, 0)): star((0, 0, 0), 0.95, mat(CREAM)); star((0, 0, 0), 0.5, mat(GOLD))
+    tin_view('lid', q)
+
+
+def seal(q):
+    """Poured wax with a star pressed into it."""
+    w = mat('#8c0f18', 'smooth', rough=0.28); rnd = random.Random(4)
+    with group((0, 0, 0), (R(90), 0, 0)):
+        o = lathe((0, 0, 0), [(0, 0), (1, 0), (1.1, 0.06), (1.08, 0.17), (0.95, 0.22), (0.8, 0.2), (0.74, 0.12), (0, 0.12)], w, hairy=0, lump=0.1)
+        for k in range(9):
+            a = k * math.tau / 9 + rnd.random() * 0.4; ball((math.cos(a) * 1.03, math.sin(a) * 1.03, 0.08), (0.2 + rnd.random() * 0.14, 0.2 + rnd.random() * 0.12, 0.085), w, **BARE)
+        for k in range(4):
+            a = k * math.pi / 4; s = 0.6 if k % 2 == 0 else 0.38
+            rope([(s * math.cos(a), s * math.sin(a), 0.13), (0, 0, 0.16), (-s * math.cos(a), -s * math.sin(a), 0.13)], 0.055, w, **BARE)
+    studio((0, 0, 0), 0.8); cam = camera((0, -20, 0), (0, 0, 0)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 2.9
+    render('seal', 500, 500, 128 if q else 32, scale=100 if q else 60)
+
+
+def slip(q):
+    """A folded note tied with red thread."""
+    p = mat('#f0dfbd')
+    with group((0, 0, 0), (R(8), R(-6), 0)):
+        block((0, 0, 0), (2, 0.05, 1.15), p, round_=0.02, hairy=0, lump=0.05)
+        block((0, -0.1, 0.03), (1.96, 0.05, 1.12), p, rot=(R(5), 0, 0), round_=0.02, hairy=0, lump=0.05)
+        ring((0.3, -0.06, 0), 0.61, 0.028, mat(RED), rot=(0, R(90), 0), hairy=0.012, lump=0)
+        for d in (-1, 1): rope([(0.3, -0.68, 0), (0.3 + 0.24 * d, -0.74, 0.17), (0.3 + 0.34 * d, -0.72, 0), (0.3, -0.68, -0.01)], 0.028, mat(RED), hairy=0.012, lump=0)
+    studio((0, 0, 0), 0.8); cam = camera((0, -20, 0), (0, 0, 0)); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 2.6
+    render('slip', 600, 420, 128 if q else 32, scale=100 if q else 60)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
@@ -505,6 +564,7 @@ SCENES = {
     'appachan': appachan, 'sleigh': sleigh, 'bedroom': bedroom, 'bedroom-awake': lambda q: bedroom(q, 'wide', 'bedroom-awake'),
     'cousin-a': lambda q: cousin(q, 'a'), 'cousin-b': lambda q: cousin(q, 'b'),
     'chimney': chimney, 'baubles': baubles, 'scroll': scroll, 'clock': clock, 'lantern': lantern, 'moon': moon, 'garland': garland, 'digits': digits, 'rocket': rocket, 'bottle': bottle,
+    'tin': tin, 'lid': lid, 'seal': seal, 'slip': slip,
 }
 for name in [a for a in args if a != 'draft']:
     reset()

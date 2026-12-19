@@ -111,3 +111,22 @@ Fallbacks: if `/excuse` fails or takes > 6 s, Ammachi gives a random pre-made li
 - Lambda relay latency with 4 laptops in one room; cold start (send a warm-up message in the lobby).
 - Babylon.js frame rate with the Blender house on a mid-range laptop.
 - Mic access in Chrome and Edge over HTTPS.
+
+## 11. Resolution Roulette
+A phone game for 3 to 8 people at `/roulette/`. Unlike Don't Wake Appachan, the server runs the game: a host's browser could read the authors, and phones lock.
+
+| Where | What |
+|---|---|
+| `shared/roulette/game.ts` | the rules: draw, guessing, scoring, sealing, and `viewFor`, which decides what each player may know |
+| `shared/roulette/server.ts` | rooms, reconnecting by token, and the tin; needs only a `Store` |
+| `shared/roulette/host.ts` | Appachan's lines, his decoy resolutions, and the OpenRouter call for prophecies |
+| `infra/lambda/roulette.ts` | the same game on API Gateway WebSocket, Lambda and DynamoDB |
+| `web/tools/roulette-dev.ts` | the same game inside `npm run dev`, with rooms in memory |
+
+- **Secrets:** the author and the private resolutions leave the server only at the reveal and at the opening. Authors are told to guess too, so nobody stands out.
+- **Decoys:** with three players a draw without self-picks has two outcomes, so knowing your own gives away the rest. Appachan adds two resolutions of his own (one when four or more play).
+- **Races:** each change is written only if the room's `version` has not moved, and tried again if it has.
+- **Deadlines:** Lambda has no timers. Phones send `poke` when time is up, and the server checks its own clock.
+- **The tin:** `Capsules` is a separate table, kept when the stack is deleted, with point-in-time recovery. It opens on 31 December of the year the resolutions are for, Indian time. The link holds a 128-bit id and is the only key, so treat it as a secret.
+
+**Turning it on:** `cdk deploy` prints `RouletteWsUrl`; set it as `VITE_ROULETTE_WS_URL` in Amplify. For AI prophecies, store the OpenRouter key as a SecureString in Parameter Store, in the stack's region, named `/family-games/openrouter-key`. Never put it in a `VITE_` variable: those are public. Without a key the game uses its own prophecies.

@@ -1,0 +1,26 @@
+/* Fonts, colours, buttons, focus. */
+@import '@fontsource/berkshire-swash/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-400-italic.css';
+@import '@fontsource/alegreya-sans/latin-700.css';
+
+:root {
+  --oxblood: #4d060b;
+  --deep: #3a0408;
+  --velvet: #6b0f16;
+  --cream: #f9ead6;
+  --blush: #e9c3b1;
+  --brass: #e0ae55;
+  --display: 'Berkshire Swash', 'Georgia', serif;
+  --body: 'Alegreya Sans', 'Segoe UI', sans-serif;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 4px; border-radius: 4px; }
+
+.button, button {
+  display: inline-block; padding: .72em 1.5em .78em; border: 0; border-radius: 6px;
+  background: var(--cream); color: var(--deep); font: 700 1.2rem/1 var(--body); text-decoration: none; cursor: pointer;
+  transition: background .2s;
+}
+.button:hover, button:hover { background: #fff; }

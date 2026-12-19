@@ -6,13 +6,14 @@ import { CONFIG } from './config';
 import { type Look, steer } from './game/follow';
 import { type Quality, createScene } from './game/scene';
 import { createCustomizer, loadLook } from './ui/customize';
-import { introAt } from './ui/intro';
+import { INTRO, OUTRO, introAt, showcaseShot } from './ui/intro';
+import { type Appearance, cleanLook } from '../../shared/appearance';
 import { createMinimap } from './ui/minimap';
 import type { TalkLine } from '../../shared/protocol';
 import { askAmmachi, fetchDiary, hasBackend } from './net/http';
-import { createMirror, readInput, snapshot } from './net/mirror';
+import { createMirror, ease, readInput, snapshot } from './net/mirror';
 import { type Incoming, type Room, hasRooms, openRoom } from './net/room';
-import { isActive } from './sim/events';
+import { isActive, powerOn } from './sim/events';
 import {
   type Cousin, type Cue, type Difficulty, type Game, type GuestInput, type Input, FAMILY_NAMES, STILL, addCousin, answerExcuse, carrier, choiceAt,
   createGame, isActiveCousin, removeCousin, scoreOf, smell, stepGame, tensionOf, walkCousin,
@@ -32,8 +33,10 @@ const view = await createScene(canvas, quality, (fraction) => { fill.style.width
 el('loading').hidden = true;
 (el('useMic') as HTMLButtonElement).disabled = false;
 (el('useKeys') as HTMLButtonElement).disabled = false;
-view.setLook(loadLook());
-createCustomizer(el('look'), (look) => view.setLook(look));
+let myLook: Appearance = loadLook();
+const looks = new Map<string, Appearance>(); // how the other cousins look, by id
+createCustomizer(el('look'), (next) => { myLook = next; state.me.look = next; shareLook(); });
+el('overlay').classList.add('showcase');
 const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
 const keys = new Set<string>();
@@ -75,7 +78,11 @@ addEventListener('resize', () => view.engine.resize());
 // ?seed=123 replays the same night.
 const fixedSeed = new URLSearchParams(location.search).get('seed');
 const difficulty = () => (el('difficulty') as HTMLSelectElement).value as Difficulty;
-const newGame = () => createGame(fixedSeed ? Number(fixedSeed) : Math.floor(Math.random() * 2 ** 31), difficulty());
+const newGame = () => {
+  const game = createGame(fixedSeed ? Number(fixedSeed) : Math.floor(Math.random() * 2 ** 31), difficulty());
+  game.me.look = myLook;
+  return game;
+};
 let state = newGame();
 let mic: Mic | null = null;
 let playing = false;
@@ -134,7 +141,7 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
       far[name] = { owl: 30 + Math.random() * 40, dogs: 50 + Math.random() * 50, bell: 60 + Math.random() * 40, tomcat: 60 + Math.random() * 60, distantCarol: 90 + Math.random() * 90 }[name];
     }
   }
-  sfx?.fan(!isActive(state, 'powerCut'));
+  sfx?.fan(powerOn(state));
   sfx?.rain(isActive(state, 'rain'));
   heartIn -= dt;
   const tension = tensionOf(state, watched());
@@ -265,23 +272,36 @@ function finishIfOver() {
   state.cues.splice(0).forEach(playCue);
   if (state.time >= CONFIG.round.seconds) sfx?.play('rooster');
   if (room?.host) sendSnapshot();
-  showEnd(state);
+  if (state.over.win) playOutro(state); else showEnd(state);
+}
+
+let diaryCache: { game: Game; promise: Promise<{ diary: string; audioUrl?: string }> } | null = null;
+const QUIET_DIARY = 'Appachan wrote only one line this year: “The cake is gone. Good. Let them eat.”';
+
+/** Appachan's diary for this night: the host asks the server (or makes one up); guests wait for the host's copy. */
+function diaryOf(game: Game) {
+  if (diaryCache?.game === game) return diaryCache.promise;
+  const promise = mirror
+    ? new Promise<{ diary: string; audioUrl?: string }>((resolve) => {
+      const started = performance.now();
+      const timer = setInterval(() => {
+        if (hostDiary || performance.now() - started > 12_000) { clearInterval(timer); resolve({ diary: hostDiary || QUIET_DIARY }); }
+      }, 200);
+    })
+    : fetchDiary({
+      names: game.cousins.map((c) => (c === game.me ? myName() || 'The little cousin' : c.name)), result: game.over!.win ? 'win' : 'lose', score: scoreOf(game),
+      seconds: Math.round(game.time), events: game.log,
+    }).then((made) => { room?.send(JSON.stringify({ type: 'diary', text: made.diary })); return made; });
+  diaryCache = { game, promise };
+  return promise;
 }
 
 async function showDiary(game: Game) {
   el('diary').hidden = false;
   el('diary-text').textContent = 'Appachan is writing…';
   el('read-diary').hidden = true;
-  if (mirror) { // the host has the whole story and sends the diary, perhaps before this page opens
-    if (hostDiary) writeDiaryPage(hostDiary);
-    return;
-  }
-  const { diary, audioUrl } = await fetchDiary({
-    names: game.cousins.map((c) => (c === game.me ? myName() || 'The little cousin' : c.name)), result: game.over!.win ? 'win' : 'lose', score: scoreOf(game),
-    seconds: Math.round(game.time), events: game.log,
-  });
+  const { diary, audioUrl } = await diaryOf(game);
   if (game !== state) return; // a new round has started
-  room?.send(JSON.stringify({ type: 'diary', text: diary }));
   writeDiaryPage(diary, audioUrl);
 }
 
@@ -306,6 +326,16 @@ let sendIn = 0;
 let outbox: Cue[] = [];
 const guests = new Map<string, { name: string; input: (GuestInput & { seq: number }) | null; heard: number }>();
 let once = { interact: false, throw: false }; // a guest's key presses since the last message
+
+/** Tells the other cousins how this one looks: a guest tells the host, and the host tells everybody. */
+function shareLook() {
+  if (!room) return;
+  if (room.host) { looks.set('host', myLook); broadcastLooks(); } else room.tell({ type: 'look', look: myLook });
+}
+
+function broadcastLooks() {
+  if (room?.host) room.send(JSON.stringify({ type: 'looks', looks: Object.fromEntries(looks) }));
+}
 
 function sendSnapshot() {
   room!.send(snapshot(state, difficulty(), night, ++tick, outbox));
@@ -332,12 +362,13 @@ function hostStep(input: Input, dt: number) {
 function guestStep(input: Input, dt: number) {
   mirror!.glide(dt);
   const { me } = state;
+  if (input.toggleLamp && mirror) me.lamp = !me.lamp; // the host's own toggle happens in the step
   const moving = isActiveCousin(me) && walkCousin(me, input, dt);
   once = { interact: once.interact || input.interact, throw: once.throw || !!input.throw };
   if ((sendIn -= dt) > 0) return;
   sendIn = CONFIG.net.sendEvery;
   room!.tell({
-    type: 'input', seq: ++tick, pos: me.pos, facing: me.facing, moving, sneak: input.sneak, voice: input.voice, aim: input.aim ?? me.facing, warp: me.warp, ...once,
+    type: 'input', seq: ++tick, pos: me.pos, facing: me.facing, moving, sneak: input.sneak, voice: input.voice, aim: input.aim ?? me.facing, warp: me.warp, lamp: me.lamp, ...once,
   });
   once = { interact: false, throw: false };
 }
@@ -350,6 +381,20 @@ function onMessage(m: Incoming) {
       hostDiary = m.text.slice(0, 2000);
       writeDiaryPage(hostDiary);
     }
+    if (m.type === 'looks' && m.looks && typeof m.looks === 'object') {
+      for (const [id, value] of Object.entries(m.looks)) looks.set(id, cleanLook(value));
+      return;
+    }
+    if (m.type === 'intro') {
+      // The host pressed play: watch the story with everyone, then wait for the night to begin.
+      if (!film && (!playing || state.over)) {
+        ready = true;
+        el('useMic').hidden = el('useKeys').hidden = true;
+        showRoom();
+        playIntro();
+      }
+      return;
+    }
     if (m.type !== 'snapshot') return;
     const game = mirror!.apply(m as unknown as Parameters<NonNullable<typeof mirror>['apply']>[0]);
     if (ready && game !== state && !game.over) begin(game);
@@ -360,15 +405,20 @@ function onMessage(m: Incoming) {
     if (m.type === 'arrived') {
       guests.set(id, { name: String(m.name), input: null, heard: 0 });
       if (playing) addCousin(state, id, String(m.name));
+      shareLook();
     } else if (m.type === 'left') {
       guests.delete(id);
+      looks.delete(id);
       removeCousin(state, id);
     }
     return showRoom();
   }
   const guest = guests.get(m.from);
   if (!guest) return;
-  if (m.type === 'answer') {
+  if (m.type === 'look') {
+    looks.set(m.from, cleanLook(m.look));
+    broadcastLooks();
+  } else if (m.type === 'answer') {
     const cousin = state.cousins.find((c) => c.id === m.from);
     if (cousin && playing) answerExcuse(state, cousin, m.believed === true);
   } else if (m.type === 'input') {
@@ -403,6 +453,7 @@ function leaveRoom(note: string) {
   room = null;
   mirror = null;
   ready = false;
+  looks.clear();
   for (const id of guests.keys()) removeCousin(state, id);
   guests.clear();
   if (wasHost && playing) {
@@ -426,6 +477,7 @@ async function enterRoom(code?: string) {
     room = await openRoom(myName() || 'Cousin', code, onMessage, () => leaveRoom('The connection to the game server was lost.'));
     mirror = room.host ? null : createMirror(room.id);
     tick = 0;
+    shareLook();
     showRoom();
   } catch (error) {
     showRoom((error as Error).message);
@@ -455,6 +507,7 @@ function readControls(): Input {
     sneak: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     interact: pressed.has('KeyE'),
     throw: pressed.has('KeyF'),
+    toggleLamp: pressed.has('KeyL'),
     aim: look.yaw,
     voice: Math.max(voice, keys.has('KeyN') ? 0.8 : 0),
   };
@@ -523,55 +576,114 @@ function showEnd(game: Game) {
   el('useMic').textContent = 'Play again';
   el('useMic').hidden = mirror !== null; // only the host starts another night
   el('useKeys').hidden = true;
+  el('overlay').classList.remove('showcase');
+  el('look-panel').hidden = true;
   el('overlay').hidden = false;
   showRoom();
   void showDiary(game);
 }
 
-// ----- The opening film, shown before the first night -----
-let film: { time: number; heard: number } | null = null;
+// ----- The films: the story before the first night, and the happy ending after a win -----
+interface Film { kind: 'intro' | 'outro'; time: number; heard: number; diaryAt: number; doneAt: number }
+let film: Film | null = null;
 let introSeen = false;
+let filmDiary: { diary: string; audioUrl?: string } | null = null;
+let diaryVoice: HTMLAudioElement | null = null;
 
-function playIntro() {
-  state = newGame();
+function showFilm(kind: Film['kind']) {
+  keys.clear();
+  document.exitPointerLock();
   el('overlay').hidden = true;
   el('hud').hidden = true;
   el('film').hidden = false;
-  view.setCutscene(true);
-  sfx?.film(true);
-  film = { time: 0, heard: -1 };
+  el('film-diary').hidden = true;
+  el('film-caption').textContent = '';
+  el('film-small').textContent = '';
+  sfx?.film(true, kind);
+  film = { kind, time: 0, heard: -1, diaryAt: -1, doneAt: -1 };
+}
+
+function hideFilm() {
+  film = null;
+  el('film').hidden = true;
+  el('film-diary').hidden = true;
+  sfx?.film(false);
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  diaryVoice?.pause();
+  diaryVoice = null;
+}
+
+function playIntro() {
+  if (!mirror) state = newGame();
+  showFilm('intro');
 }
 
 function endIntro() {
-  film = null;
+  hideFilm();
   introSeen = true;
-  el('film').hidden = true;
-  view.setCutscene(false);
-  sfx?.film(false);
-  start();
+  el('overlay').hidden = false;
+  start(true);
 }
 
-el('film-skip').addEventListener('click', () => { if (film) endIntro(); });
-addEventListener('keydown', (e) => { if (film && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) endIntro(); });
+function playOutro(game: Game) {
+  filmDiary = null;
+  showFilm('outro');
+  void diaryOf(game).then((made) => { if (film?.kind === 'outro') filmDiary = made; });
+}
 
-function tickIntro(dt: number) {
+function endOutro() {
+  hideFilm();
+  showEnd(state);
+}
+
+function skipFilm() {
+  if (!film) return;
+  if (film.kind === 'intro') endIntro(); else endOutro();
+}
+el('film-skip').addEventListener('click', skipFilm);
+addEventListener('keydown', (e) => { if (film && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) skipFilm(); });
+
+/** Advances the film and returns the camera for this frame. */
+function tickFilm(dt: number) {
   if (!film) return null;
   film.time += dt;
-  const now = introAt(film.time);
-  if (!now) { endIntro(); return null; }
+  const now = introAt(film.time, film.kind === 'intro' ? INTRO : OUTRO);
+  if (!now) { skipFilm(); return null; }
+  const diary = now.scene.mode === 'diary';
   if (film.heard !== now.index) {
     film.heard = now.index;
     if (now.scene.sound) sfx?.play(now.scene.sound, 0.6);
-    el('film-caption').textContent = now.scene.caption;
-    el('film-small').textContent = now.scene.small ?? '';
+    el('film-caption').textContent = diary ? '' : now.scene.caption;
+    el('film-small').textContent = diary ? '' : now.scene.small ?? '';
+    el('film-diary').hidden = !diary;
   }
-  el('film-text').style.opacity = String(now.fade);
+  el('film-text').style.opacity = diary ? '0' : String(now.fade);
+  if (diary) {
+    if (!filmDiary && now.local > 9) filmDiary = { diary: QUIET_DIARY };
+    const text = filmDiary?.diary ?? '';
+    if (filmDiary && film.diaryAt < 0) {
+      film.diaryAt = now.local;
+      if (filmDiary.audioUrl) { diaryVoice = new Audio(filmDiary.audioUrl); void diaryVoice.play().catch(() => {}); }
+      else sfx?.say(text, 0.5, 1);
+    }
+    // Written out as if by hand, finishing in about twenty seconds however long it is.
+    const speed = Math.max(15, text.length / 20);
+    const shown = film.diaryAt < 0 ? 0 : Math.floor((now.local - film.diaryAt) * speed);
+    el('film-diary-text').textContent = film.diaryAt < 0 ? 'Appachan is writing…' : text.slice(0, shown) + (shown < text.length ? '▍' : '');
+    if (film.diaryAt >= 0 && shown >= text.length && film.doneAt < 0) film.doneAt = film.time;
+    if (film.doneAt >= 0 && film.time - film.doneAt > 4) { skipFilm(); return null; }
+  }
+  if (film.kind === 'intro' && Math.random() < dt * 0.6) sfx?.play('cricket', 0.5);
   return now.shot;
 }
 
 /** The play button. A guest waits here until the host starts. */
-function start() {
-  if (!mirror && !room && !introSeen) return playIntro();
+function start(afterIntro = false) {
+  // The story plays once for someone alone, and every night in a room: the host tells everyone to watch.
+  if (!afterIntro && !mirror && (room || !introSeen)) {
+    if (room?.host) room.send(JSON.stringify({ type: 'intro' }));
+    return playIntro();
+  }
   if (mirror) {
     ready = true;
     el('useMic').hidden = el('useKeys').hidden = true;
@@ -590,8 +702,12 @@ function start() {
 }
 
 function begin(game: Game) {
+  if (film) hideFilm();
   state = game;
+  state.me.look = myLook;
   hostDiary = '';
+  diaryCache = null;
+  shareLook();
   closeExcuse();
   el('diary').hidden = true;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -637,21 +753,39 @@ el('useMic').addEventListener('click', async () => {
 });
 el('useKeys').addEventListener('click', () => { sound(); micChosen = false; start(); });
 
+let spectated = { id: '', pos: { x: 0, y: 0 }, facing: 0 }; // the cousin being watched, eased between the host's updates
+
 function draw(dt: number, shot?: Parameters<typeof view.render>[3]) {
   const eyes = watched();
-  const seen = eyes === state.me ? state : { ...state, me: eyes };
+  for (const c of state.cousins) c.look = c.id === state.me.id ? myLook : looks.get(c.id);
+  let seen: Game = state;
+  if (eyes !== state.me) {
+    if (spectated.id !== eyes.id) spectated = { id: eyes.id, pos: { ...eyes.pos }, facing: eyes.facing };
+    ease(spectated, eyes, dt * 0.6); // positions arrive in steps; glide through them
+    seen = { ...state, me: { ...eyes, pos: spectated.pos, facing: spectated.facing } };
+  } else spectated.id = '';
   view.render(seen, dt, look, shot);
   drawMap(seen, look.yaw);
-  el('map').style.visibility = film ? 'hidden' : '';
+  el('map').style.visibility = film || shot ? 'hidden' : '';
 }
 
 showRoom();
+// The landing page sends invited players here with ?join=CODE.
+const joinCode = new URLSearchParams(location.search).get('join')?.toUpperCase();
+if (joinCode && /^[A-HJ-NP-Z]{4}$/.test(joinCode)) {
+  (el('code') as HTMLInputElement).value = joinCode;
+  joinRoom();
+}
 view.engine.runRenderLoop(() => {
   // Cap the step so a background tab cannot teleport anyone through a wall.
   const dt = Math.min(view.engine.getDeltaTime() / 1000, 0.05);
-  const shot = tickIntro(dt);
+  let shot: Parameters<typeof draw>[1] = tickFilm(dt) ?? undefined;
   if (playing) update(dt);
-  draw(dt, shot ?? undefined);
+  else if (!film && !state.over && !el('overlay').hidden) {
+    state.me.facing += dt * 0.5; // the title screen turns the cousin slowly in the candle light
+    shot = showcaseShot(state.me.pos);
+  }
+  draw(dt, shot);
   el('mouse-hint').hidden = !playing || !!asking || document.pointerLockElement === canvas;
 });
 

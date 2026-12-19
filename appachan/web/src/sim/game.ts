@@ -1,5 +1,6 @@
 // One night: movement, noise, hiding, the cake hunt, the family, win and lose, for one to four cousins.
 // Runs on the host only; guests keep a mirror of it (net/mirror.ts). Pure logic so it can be tested without a browser.
+import type { Appearance } from '../../../shared/appearance';
 import type { Vec2 } from '../../../shared/protocol';
 import type { LineKey } from '../audio/voices';
 import { CONFIG } from '../config';
@@ -9,8 +10,10 @@ import { type Adult, alertTo, canSee, createAdult, goHome, isAwake, updateAdult 
 import { BEDS, PLAYER_START, WIN_RADIUS, distance, isBlocked, levelOf, moveCircle, shiftLevel } from './grid';
 import { type Kunjumon, createKunjumon, updateKunjumon } from './kunjumon';
 import type { Noise } from './noise';
+import { ROOMS } from './grid';
+import { lightsOut, sightOf, updateLights } from './lights';
 import { NOISY, type NoisyObject, bump, placeObjects } from './objects';
-import { HIDE_SPOTS, KEY_SPOTS, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
+import { FUSE, HIDE_SPOTS, KEY_SPOTS, PICKUPS, type Pickup, type Spot, TIN_SPOTS } from './spots';
 
 export { HIDE_SPOTS, KEY_SPOTS, PICKUPS, TIN_SPOTS, type Pickup, type Spot };
 
@@ -38,6 +41,7 @@ export interface Cousin {
   loudness: number;
   hasCake: boolean;
   chappals: number;
+  lamp: boolean;        // the hand lamp is lit: you see, but they see you from further
   oil: number;          // oil cans in hand
   bone: number;
   snoring: number;      // seconds of a convincing fake snore while hidden
@@ -48,6 +52,7 @@ export interface Cousin {
   questioning: { reason: string; by: string; left: number } | null; // caught and being asked to explain
   excused: boolean;     // one excuse each per night
   out: boolean;         // sent to bed
+  look?: Appearance;    // what they look like; set by the screen, not by the simulation
 }
 
 export interface Game {
@@ -69,6 +74,8 @@ export interface Game {
   alarmed: boolean;     // she has found it missing
   noiseMade: number;    // total, for the star rating
   snacks: number;       // eaten between everyone, for bonus points
+  lights: boolean[];    // which rooms have their light on, by place in ROOMS
+  fuseOff: boolean;     // the main fuse is pulled: no lights, no fans
   pickups: Pickup[];
   tins: Tin[];
   key: Spot;
@@ -81,13 +88,13 @@ export interface Game {
   log: string[];        // what happened, for the diary
 }
 
-export interface Input { dx: number; dy: number; sneak: boolean; interact: boolean; voice: number; throw?: boolean; aim?: number }
+export interface Input { dx: number; dy: number; sneak: boolean; interact: boolean; voice: number; throw?: boolean; aim?: number; toggleLamp?: boolean }
 /** A guest walks on their own screen and reports where they are. */
-export interface GuestInput extends Input { pos: Vec2; facing: number; moving: boolean; warp: number }
+export interface GuestInput extends Input { pos: Vec2; facing: number; moving: boolean; warp: number; lamp: boolean }
 export const STILL: Input = { dx: 0, dy: 0, sneak: false, interact: false, voice: 0 };
 
 export const createCousin = (id: string, name: string): Cousin => ({
-  id, name, pos: { ...PLAYER_START }, facing: -Math.PI / 2, warp: 0, touching: [], loudness: 0, hasCake: false, chappals: 2, oil: 0, bone: 0, snoring: 0,
+  id, name, pos: { ...PLAYER_START }, facing: -Math.PI / 2, warp: 0, touching: [], loudness: 0, hasCake: false, chappals: 2, lamp: true, oil: 0, bone: 0, snoring: 0,
   hiding: null, seenHiding: false, breath: 0, holding: false, questioning: null, excused: false, out: false,
 });
 
@@ -147,10 +154,12 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     alarmed: false,
     noiseMade: 0,
     snacks: 0,
+    lights: ROOMS.map(() => false),
+    fuseOff: false,
     pickups: PICKUPS.map((p) => ({ ...p, taken: false })),
     hasKey: false,
     clanks: [],
-    message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate.",
+    message: "Appachan's plum cake is somewhere upstairs. Creep in and bring it back to the gate. L switches your lamp. The main fuse is outside, on the east wall.",
     messageLeft: 7,
     over: null,
     log: [],
@@ -240,6 +249,11 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
       g.say(`${who(g, c)} found the key.`);
     });
   }
+  add(FUSE.pos, g.fuseOff ? 'push the main fuse back in' : 'pull the main fuse', () => {
+    g.fuseOff = !g.fuseOff;
+    clank(g, c, CONFIG.clank.fuse, 'fuse');
+    g.say(g.fuseOff ? 'Clunk. The whole house goes dark. Careful: every sound carries now.' : 'The lights can work again.');
+  });
   for (const spot of HIDE_SPOTS) {
     add(spot.pos, `hide ${spot.name}`, () => {
       c.seenHiding = g.adults.some((a) => canSee(a, c.pos));
@@ -377,11 +391,13 @@ function followGuest(c: Cousin, input: GuestInput): boolean {
   }
   c.pos = { ...input.pos };
   c.facing = input.facing;
+  c.lamp = input.lamp;
   return input.moving;
 }
 
 /** One cousin's turn: use, throw, walk and bump into things. Returns how loud they are themselves. */
 function act(g: Game, c: Cousin, input: Input | GuestInput, dt: number): number {
+  if (input.toggleLamp && !('pos' in input)) c.lamp = !c.lamp; // a guest's own screen toggles theirs and reports it
   if (input.interact) choiceAt(g, c)?.run();
   if (input.throw) throwChappal(g, c, input.aim ?? c.facing);
   const moved = 'pos' in input ? followGuest(c, input) : walkCousin(c, input, dt);
@@ -436,7 +452,8 @@ export function stepGame(g: Game, input: Input, dt: number, guests: Record<strin
     const bumped = adult.id === 'uncle' && !isAwake(adult) && up.find((c) => !c.hiding && distance(adult.pos, c.pos) < CONFIG.uncle.bumpReach);
     if (bumped) alertTo(adult, bumped.pos);
     const exposed = up.filter((c) => !isHidden(c));
-    const grabbed = exposed[updateAdult(adult, exposed.map((c) => c.pos), noises, dt)];
+    const grabbed = exposed[updateAdult(adult, exposed.map((c) => c.pos), noises, dt, exposed.map((c) => sightOf(g, c)))];
+    if (before === 'return' && adult.state === 'sleep') lightsOut(g, adult.pos);
     if (before !== adult.state) {
       const { id, state } = adult;
       if (state === 'chase' || state === 'stir' || (state === 'search' && before !== 'chase')) {
@@ -448,6 +465,8 @@ export function stepGame(g: Game, input: Input, dt: number, guests: Record<strin
       if (g.over) return;
     } else if (adult.id === 'ammachi') checkCake(g, adult);
   }
+
+  updateLights(g, dt);
 
   // Hold your breath: with someone close to your hiding place, any sound gives you away.
   for (const c of g.cousins) {

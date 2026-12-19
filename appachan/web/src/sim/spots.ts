@@ -43,6 +43,9 @@ export const PICKUPS: Omit<Pickup, 'taken'>[] = [
   { id: 'unniyappam', kind: 'snack', name: 'the unniyappam jar', pos: at(1, 18.5, 5.5) },
 ];
 
+/** The main fuse, in a box on the east wall outside. Pulling it puts the whole house in the dark. */
+export const FUSE: Spot = { id: 'fuse', name: 'the main fuse', pos: at(0, 29, 9.5) };
+
 export const KEY_SPOTS: Spot[] = [
   { id: 'pillow', name: "Appachan's pillow", pos: at(1, 2.5, 1.5) },
   { id: 'hook', name: 'the kitchen key hook', pos: at(0, 24.5, 6.5) },

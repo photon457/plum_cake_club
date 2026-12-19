@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+cdk.out/
+
+_renders/
+__pycache__/

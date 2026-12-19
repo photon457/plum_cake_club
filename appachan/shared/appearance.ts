@@ -33,3 +33,22 @@ export const PRESETS: Record<PresetId, Appearance> = {
   aunty: { skin: '#c28a66', top: '#a8467a', bottom: '#8d3765', hair: '#120d0b', accent: '#d8a0c0', hairStyle: 'bun', outfit: 'saree', extras: ['bindi', 'flowers', 'chain'], height: 1.62, girth: 1 },
   kunjumon: { skin: '#cb946c', top: '#f0c02c', bottom: '#3f8a4a', hair: '#1a120d', accent: '#c9303a', hairStyle: 'curly', outfit: 'pants', extras: [], height: 1.0, girth: 1 },
 };
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback);
+
+/** A look from the network or from storage, made safe: unknown values fall back to the default cousin. */
+export function cleanLook(value: unknown): Appearance {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const base = PRESETS.cousin;
+  const colour = (x: unknown, fallback: string) => (typeof x === 'string' && HEX.test(x) ? x.toLowerCase() : fallback);
+  return {
+    skin: colour(v.skin, base.skin), top: colour(v.top, base.top), bottom: colour(v.bottom, base.bottom),
+    hair: colour(v.hair, base.hair), accent: colour(v.accent, base.accent),
+    hairStyle: HAIR_STYLES.includes(v.hairStyle as HairStyle) ? (v.hairStyle as HairStyle) : base.hairStyle,
+    outfit: OUTFITS.includes(v.outfit as Outfit) ? (v.outfit as Outfit) : base.outfit,
+    extras: Array.isArray(v.extras) ? EXTRAS.filter((e) => (v.extras as unknown[]).includes(e)) : [...base.extras],
+    height: clamp(v.height, 1.05, 1.6, base.height),
+    girth: clamp(v.girth, 0.85, 1.25, base.girth),
+  };
+}

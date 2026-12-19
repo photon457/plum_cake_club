@@ -43,7 +43,7 @@ function standard(scene: Scene, cache: Map<string, StandardMaterial>, source: PB
   if (cached) return cached;
   const m = new StandardMaterial(source.name, scene);
   m.specularColor = new Color3(0.04, 0.04, 0.04);
-  m.maxSimultaneousLights = 8;
+  m.maxSimultaneousLights = 10;
   m.backFaceCulling = source.backFaceCulling;
   m.twoSidedLighting = !source.backFaceCulling;
   if (source.name === 'Glow') {
@@ -104,7 +104,7 @@ export async function loadModels(scene: Scene, onProgress: (fraction: number) =>
   const cache = new Map<string, StandardMaterial>();
   const files = ['house', 'land', 'props', 'characters'];
   const got = files.map(() => 0);
-  const [house, land, props, chars] = await Promise.all(files.map((name, i) => LoadAssetContainerAsync(`/models/${name}.glb`, scene, {
+  const [house, land, props, chars] = await Promise.all(files.map((name, i) => LoadAssetContainerAsync(`${import.meta.env.BASE_URL}models/${name}.glb`, scene, {
     onProgress: (e) => {
       if (!e.lengthComputable || !e.total) return;
       got[i] = e.loaded / e.total;

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Resolution Roulette: a New Year game for 3 to 8 people</title>
+  <meta name="description" content="Write a resolution for a friend, guess who wrote what, then seal everything in a biscuit tin that opens on the last day of next year." />
+  <meta property="og:title" content="Resolution Roulette" />
+  <meta property="og:description" content="Write a resolution for a friend, guess who wrote what, then seal it all in a tin until next year." />
+  <meta property="og:image" content="/assets/landing/og-image.jpg" />
+  <meta name="theme-color" content="#4d060b" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="/assets/landing/seal.webp" type="image/webp" />
+  <link rel="stylesheet" href="/src/roulette.css" />
+</head>
+
+<body>
+  <header class="bar">
+    <a class="bar-name" href="/">Family Games</a>
+    <p class="bar-room" hidden></p>
+    <button class="quiet" id="leave" hidden>Leave</button>
+  </header>
+
+  <main class="table">
+    <div class="tin-side" aria-hidden="true">
+      <div class="tin">
+        <img class="tin-back" src="/assets/landing/tin.webp" width="900" height="900" alt="" />
+        <div class="slips"></div>
+        <img class="tin-front" src="/assets/landing/tin.webp" width="900" height="900" alt="" />
+        <img class="lid" src="/assets/landing/lid.webp" width="900" height="900" alt="" />
+        <img class="wax" src="/assets/landing/seal.webp" width="320" height="320" alt="" />
+      </div>
+    </div>
+    <div class="panel"><noscript>This game needs JavaScript.</noscript></div>
+  </main>
+
+  <p class="lost" role="status" hidden>The connection dropped. Getting you back in.</p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>

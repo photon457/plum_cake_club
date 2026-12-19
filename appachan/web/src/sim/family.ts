@@ -19,6 +19,7 @@ export interface Adult {
   path: Vec2[];
   lookTimer: number;
   unseenTimer: number;
+  dwell?: { room: number; time: number }; // how long they have stood in this room, to reach the switch
 }
 
 export function createAdult(id: AdultId, bed: Vec2, hearing: number): Adult {
@@ -30,8 +31,8 @@ export function createAdult(id: AdultId, bed: Vec2, hearing: number): Adult {
 
 export const isAwake = (a: Adult) => a.state !== 'sleep' && a.state !== 'stir';
 
-export const canSee = (a: Adult, p: Vec2) =>
-  isAwake(a) && inSight(a.pos, a.facing, p, CONFIG.adult.sightRange, CONFIG.adult.sightHalfAngle);
+export const canSee = (a: Adult, p: Vec2, range = CONFIG.adult.sightRange) =>
+  isAwake(a) && inSight(a.pos, a.facing, p, range, CONFIG.adult.sightHalfAngle);
 
 export function goTo(a: Adult, target: Vec2) {
   a.target = { ...target };
@@ -71,8 +72,8 @@ function walk(a: Adult, speed: number, dt: number): boolean {
 }
 
 /** Advances one tick. `exposed` is every cousin not safely hidden. Returns the index of the one just caught, or -1. */
-export function updateAdult(a: Adult, exposed: Vec2[], noises: Noise[], dt: number): number {
-  const nearestSeen = () => exposed.filter((p) => canSee(a, p)).sort((p, q) => distance(a.pos, p) - distance(a.pos, q))[0];
+export function updateAdult(a: Adult, exposed: Vec2[], noises: Noise[], dt: number, ranges: number[] = []): number {
+  const nearestSeen = () => exposed.filter((p, i) => canSee(a, p, ranges[i])).sort((p, q) => distance(a.pos, p) - distance(a.pos, q))[0];
   let loudest = 0;
   let source: Vec2 | null = null;
   for (const n of noises) {

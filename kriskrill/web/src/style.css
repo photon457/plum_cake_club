@@ -1,0 +1,84 @@
+:root {
+  --paper: #fff6e3; --ink: #2b1a1d; --soft: #6d5556; --berry: #b3202c; --pine: #1f5c43; --gold: #ffc94d; --line: #dcc9a6;
+  font: 17px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #20386f; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+#hud {
+  position: fixed; inset: 0 0 auto; padding: 18px 22px; color: #fff; text-shadow: 0 1px 6px #0b1430;
+  display: grid; grid-template-columns: 1fr auto; pointer-events: none;
+}
+#height { font: bold 34px/1 "Trebuchet MS", sans-serif; font-variant-numeric: tabular-nums; } /* Georgia's 0 looks like an o */
+#round { grid-area: 1 / 2; font-weight: bold; }
+#place { margin-top: 5px; }
+
+main { position: fixed; inset: auto 0 0; padding: 0 16px max(22px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+
+/* A paper gift tag, with its hole and string */
+.tag { position: relative; width: min(100%, 560px); max-height: 72vh; padding: 30px 26px 22px; background: var(--paper); border-radius: 18px; box-shadow: 0 14px 40px #060b2266; }
+.tag::before { content: ""; position: absolute; top: 9px; left: 50%; width: 13px; height: 13px; margin-left: -7px; border-radius: 50%; background: #2a3c6c; box-shadow: 0 0 0 3px var(--berry); }
+#end { display: flex; flex-direction: column; }
+
+h1, h2, #prompt { font-family: Georgia, "Times New Roman", serif; font-weight: bold; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: 46px; color: var(--berry); letter-spacing: -.5px; }
+h2 { font-size: 29px; }
+#final { font-family: "Trebuchet MS", sans-serif; }
+#prompt { display: block; font-size: 27px; margin: 8px 0 14px; }
+#start p { margin: 6px 0 18px; }
+
+.row { display: flex; gap: 10px; align-items: center; }
+.under { margin-top: 8px; min-height: 44px; justify-content: space-between; }
+button, input { font: inherit; min-height: 48px; border-radius: 10px; }
+button { padding: 0 20px; border: 0; font-weight: bold; color: #fff; background: var(--berry); cursor: pointer; white-space: nowrap; }
+button:hover { background: #93161f; }
+button:disabled { opacity: .55; cursor: default; }
+button.plain { padding: 0 12px; background: none; color: var(--pine); text-decoration: underline; text-underline-offset: 3px; }
+button.plain:hover { color: var(--ink); }
+input { flex: 1; min-width: 0; padding: 0 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+
+#timer { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+#timer i { display: block; height: 100%; background: var(--pine); transform-origin: left; }
+#timer.low i { background: var(--berry); }
+#hint { color: var(--berry); }
+
+#detail { margin-top: 4px; }
+#others { margin: 10px 0 18px; color: var(--soft); }
+ul, ol { list-style: none; }
+#list { margin: 12px 0 16px; padding: 0 12px 0 0; overflow-y: auto; }
+#list li, #scores li { display: flex; gap: 12px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+#list b, #scores b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#list span, #scores span { overflow-wrap: anywhere; }
+#scores { margin-top: 10px; padding: 0; }
+#notice:empty, #refused:empty, #copied:empty { display: none; }
+
+#notice, #refused { margin: 10px 0 0 !important; color: var(--berry); }
+#join label { display: block; margin-top: 12px; font-weight: bold; }
+#join input { width: 100%; }
+#join .row { margin-top: 16px; }
+#code { text-transform: uppercase; letter-spacing: 4px; }
+#roomCode { letter-spacing: 2px; }
+#players { margin: 12px 0 16px; padding: 0; }
+#players li { padding: 6px 0; border-top: 1px solid var(--line); }
+#players i { display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; }
+
+@media (max-width: 480px) {
+  .tag { padding: 28px 18px 16px; }
+  h1 { font-size: 38px; }
+  #prompt { font-size: 23px; }
+  #end { max-height: 82vh; }
+  #end .row, #lobby .row { flex-wrap: wrap; gap: 4px; }
+  #end button, #lobby button { padding: 0 10px; font-size: 15px; }
+  #final { font-size: 23px; }
+  #list { font-size: 14px; margin: 8px 0 10px; }
+  #list li { padding: 4px 0; }
+}
+/* Phone keyboard open, or a very short window */
+@media (max-height: 480px) {
+  .tag { padding-top: 24px; max-height: 90vh; overflow-y: auto; }
+  #prompt { font-size: 20px; margin-bottom: 8px; }
+}

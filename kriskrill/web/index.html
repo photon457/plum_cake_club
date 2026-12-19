@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#20386f">
+  <title>KrisKrill</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23ffc94d' d='M50 4l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 39l34-4z'/></svg>">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <header id="hud" hidden>
+    <p id="height"></p>
+    <p id="place"></p>
+    <p id="round"></p>
+  </header>
+
+  <main>
+    <section id="start" class="tag">
+      <h1>KrisKrill</h1>
+      <p>Seven Christmas questions. Any right answer lifts your star, but the one nobody else thinks of lifts it furthest.</p>
+      <div class="row">
+        <button id="play">Let the star go</button>
+        <button id="friends" class="plain" type="button" hidden>Play with friends</button>
+      </div>
+      <p id="notice" role="alert"></p>
+    </section>
+
+    <section id="join" class="tag" hidden>
+      <h2>Play with friends</h2>
+      <p>Two to four players, the same seven questions at the same time.</p>
+      <form id="joinForm">
+        <label for="name">Your name</label>
+        <input id="name" maxlength="14" autocomplete="given-name" required>
+        <label for="code">Room code, if a friend sent you one</label>
+        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z]{4}" title="Four letters">
+        <div class="row">
+          <button id="enter">Make a room</button>
+          <button id="back" class="plain" type="button">Back</button>
+        </div>
+      </form>
+      <p id="refused" role="alert"></p>
+    </section>
+
+    <section id="lobby" class="tag" hidden>
+      <h2 id="roomCode"></h2>
+      <p id="lobbyHint" role="status"></p>
+      <ul id="players"></ul>
+      <div class="row">
+        <button id="begin">Start the game</button>
+        <button id="invite" class="plain" type="button">Copy invite link</button>
+        <button id="leaveLobby" class="plain" type="button">Leave</button>
+      </div>
+    </section>
+
+    <section id="ask" class="tag" hidden>
+      <div id="timer" aria-hidden="true"><i></i></div>
+      <form id="form">
+        <label id="prompt" for="answer"></label>
+        <div class="row">
+          <input id="answer" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required>
+          <button id="send">Answer</button>
+        </div>
+      </form>
+      <div class="row under">
+        <p id="hint" role="status"></p>
+        <button id="skip" class="plain" type="button">Skip</button>
+      </div>
+    </section>
+
+    <section id="reveal" class="tag" hidden>
+      <div role="status">
+        <h2 id="verdict"></h2>
+        <p id="detail"></p>
+      </div>
+      <ul id="scores" hidden></ul>
+      <p id="others" role="status"></p>
+      <button id="next"></button>
+    </section>
+
+    <section id="end" class="tag" hidden>
+      <h2 id="final"></h2>
+      <ol id="list"></ol>
+      <div class="row">
+        <button id="again">Play again</button>
+        <button id="copy" class="plain" type="button">Copy result</button>
+        <button id="save" class="plain" type="button">Save picture</button>
+        <button id="leaveEnd" class="plain" type="button" hidden>Leave</button>
+      </div>
+      <p id="copied" role="status"></p>
+    </section>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

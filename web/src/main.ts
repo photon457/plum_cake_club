@@ -770,12 +770,6 @@ function draw(dt: number, shot?: Parameters<typeof view.render>[3]) {
 }
 
 showRoom();
-// The landing page sends people here with ?join=CODE.
-const joinCode = new URLSearchParams(location.search).get('join')?.toUpperCase();
-if (joinCode && /^[A-HJ-NP-Z]{4}$/.test(joinCode)) {
-  (el('code') as HTMLInputElement).value = joinCode;
-  joinRoom();
-}
 view.engine.runRenderLoop(() => {
   // Cap the step so a background tab cannot teleport anyone through a wall.
   const dt = Math.min(view.engine.getDeltaTime() / 1000, 0.05);

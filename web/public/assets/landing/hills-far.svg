@@ -1,4 +1,0 @@
-<svg preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500"><defs></defs>
-  <path d="M0,500 V300 Q200,220 420,290 T820,270 T1220,300 T1600,250 V500Z" fill="#35122a"/>
-  <path d="M0,500 V360 Q300,300 560,350 T1080,340 T1600,330 V500Z" fill="#2a0f22"/>
-  <path d="M0,330 Q300,290 560,330 T1080,320 T1600,310" stroke="#c0405a" stroke-width="3" fill="none" opacity=".25"/></svg>

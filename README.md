@@ -163,7 +163,7 @@ The felt figures and the 3D house were modelled in Blender by the Python scripts
 
 ## Who made it
 
-[photon457](https://github.com/photon457), Deva Nandan and Adityashankarps.
+Adithya Shankar and Deva Nandan.
 
 <p align="center">
   <img src="docs/images/letter.webp" alt="The letter from the plum cake. It begins: For everyone who can’t be home this year." width="460" /><br />

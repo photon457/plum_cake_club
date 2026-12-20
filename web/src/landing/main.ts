@@ -132,6 +132,7 @@ const hints: Record<GameId, string> = {
   appachan: matchMedia('(pointer: coarse)').matches ? 'This is a room in Don’t Wake Appachan, which needs a laptop. Open the code there.' : 'This is a room in Don’t Wake Appachan. Headphones help.',
   roulette: 'This is a room in Resolution Roulette. Your phone is the best place to play.',
   chrillion: 'This is a room in Chrillion. Play on your phone or your laptop.',
+  grinch: 'This is a room in Find the Grinch. Keep your screen to yourself.',
 };
 // The first two letters say which game it is, so say so while they are still typing.
 const hint = () => { const game = gameOf(code.value); say(game ? hints[game] : helpText); };
@@ -162,3 +163,14 @@ new IntersectionObserver(([e], watch) => {
 }, { threshold: 0.6 }).observe($('.resolve .tin'));
 
 startCountdown(still.matches);
+
+// The middle snowman keeps his head on until you are looking at him.
+const lineup = document.querySelector<HTMLElement>('.lineup')!;
+if (!still.matches) {
+  lineup.classList.add('on');
+  new IntersectionObserver(([e], watch) => {
+    if (!e.isIntersecting) return;
+    lineup.classList.remove('on');
+    watch.disconnect();
+  }, { threshold: 0.7 }).observe(lineup);
+}

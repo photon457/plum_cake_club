@@ -92,14 +92,26 @@ a { color: inherit; }
 .treetop .tree { display: block; width: 100%; height: auto; aspect-ratio: 900 / 900; object-fit: cover; object-position: 50% 0; mask-image: linear-gradient(#000 62%, transparent); }
 .treetop .flyer { position: absolute; left: 31%; top: 0; width: 38%; height: auto; filter: brightness(1.15) sepia(.75) saturate(2.6) hue-rotate(-8deg) drop-shadow(0 0 34px #ffb54799); }
 
+/* ---------- Find the Grinch: the middle snowman cannot keep his head on */
+.grinch { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(30px, 6vw, 100px); align-items: center; max-width: 1200px; margin: 0 auto; padding: clamp(80px, 14vh, 170px) var(--gutter) 0; }
+.grinch p { margin: .8em 0 1.3em; max-width: 40ch; }
+.grinch .players { margin: 1em 0 0; font-size: 1.1rem; color: var(--blush); }
+.lineup { display: flex; align-items: end; justify-content: center; padding-top: 6%; }
+.lineup span { position: relative; flex: 0 0 35%; aspect-ratio: 560 / 644; margin: 0 -1.5%; filter: drop-shadow(0 .5em .5em #2a040877); }
+.lineup .fake { z-index: 1; flex-basis: 40%; }
+.lineup span > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lineup i { background: url(/assets/grinch/snowman-scarf.webp) center / 100% 100%, var(--dye); background-blend-mode: multiply; -webkit-mask: url(/assets/grinch/snowman-scarf.webp) center / 100% 100%; mask: url(/assets/grinch/snowman-scarf.webp) center / 100% 100%; filter: brightness(1.25); }
+.lineup .lid { transform: translate(17%, -27%) rotate(24deg); transition: transform .5s .7s cubic-bezier(.3, 1.4, .5, 1); transform-origin: 60% 45%; }
+.lineup .mask { transform-origin: 50% 42%; transition: transform .5s .75s cubic-bezier(.2, 1.7, .4, 1); }
+.lineup.on .lid { transform: none; } .lineup.on .mask { transform: scale(.7, .6); }
+
 /* ---------- coming soon: ornaments on one garland */
 .soon { position: relative; padding: clamp(80px, 12vh, 140px) 0 clamp(80px, 12vh, 130px); overflow: clip; }
 .soon h2 { text-align: center; padding: 0 var(--gutter); }
 .garland { position: relative; z-index: 1; height: clamp(90px, 11.5vw, 210px); margin-top: 36px; background: url('/assets/landing/garland.webp') center / auto 100% repeat-x; filter: drop-shadow(0 14px 14px #20020499); }
-.ornaments { --drop: 60px; list-style: none; margin: calc(clamp(90px, 11.5vw, 210px) * -.5) auto 0; padding: 0 clamp(20px, 3vw, 48px); max-width: 1480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(18px, 2.4vw, 40px); text-align: center; }
+.ornaments { --drop: 60px; list-style: none; margin: calc(clamp(90px, 11.5vw, 210px) * -.5) auto 0; padding: 0 clamp(20px, 3vw, 48px); max-width: 1240px; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(18px, 2.4vw, 40px); text-align: center; }
 .ornaments li:nth-child(2) { --drop: 150px; }
 .ornaments li:nth-child(3) { --drop: 90px; }
-.ornaments li:nth-child(4) { --drop: 170px; }
 .hang { padding-top: calc(var(--drop) + clamp(30px, 5vw, 90px)); transform-origin: 50% 0; transform: rotate(var(--swing, 0deg)); position: relative; margin-bottom: 22px; }
 .hang::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: calc(var(--drop) + clamp(30px, 5vw, 90px) + 4px); background: linear-gradient(transparent, var(--brass) 40px); }
 /* no loop on the chimney: its string runs down between the boots into the snow */
@@ -159,7 +171,8 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .appachan { position: relative; right: auto; bottom: 0; flex: 1 1 0; align-self: center; width: auto; max-width: 100%; height: 0; min-height: 250px; margin-top: 14px; object-fit: contain; object-position: 50% 100%; }
   .sky { left: auto; right: calc(var(--gutter) + 4px); top: 76px; width: min(24vw, 15svh); }
   .resolve { grid-template-columns: 1fr; gap: 10px; padding-top: 70px; }
-  .chrillion { grid-template-columns: 1fr; gap: 40px; }
+  .chrillion, .grinch { grid-template-columns: 1fr; gap: 40px; }
+  .lineup { max-width: 460px; order: 2; }
   .treetop { width: min(70%, 34svh); }
   .resolve .tin { width: min(84%, 46svh); }
   .night { height: 250vh; }
@@ -181,6 +194,7 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .ornaments { grid-template-columns: 1fr 1fr; }
   .ornaments li { --drop: 30px; }
   .ornaments li:nth-child(even) { --drop: 78px; }
+  .ornaments li:nth-child(3) { grid-column: 1 / -1; width: calc(50% - 9px); justify-self: center; --drop: 10px; }
   .launch { right: 2vw; }
   .how ol li { padding-left: 58px; }
   .how ol li::before { width: 36px; }

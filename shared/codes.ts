@@ -5,6 +5,7 @@ export const GAMES = {
   appachan: { prefix: 'AP', name: 'Don’t Wake Appachan', path: '/appachan/' },
   roulette: { prefix: 'RR', name: 'Resolution Roulette', path: '/roulette/' },
   chrillion: { prefix: 'CH', name: 'Chrillion', path: '/chrillion/' },
+  grinch: { prefix: 'FG', name: 'Find the Grinch', path: '/grinch/' },
 } as const;
 export type GameId = keyof typeof GAMES;
 

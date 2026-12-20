@@ -2,6 +2,7 @@
 #   blender -b -P tools/felt_scenes.py -- appachan [draft]
 # Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle tin lid seal slip
 #   for Chrillion: climber treetop house-a house-b church cloud parachute gingerbread planet summit coal cane bell tinsel
+#   for Find the Grinch: snowman-body snowman-scarf snowman-head snowman-cross grinch-mask grinch secret-box secret-lid
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feltlib
@@ -757,6 +758,124 @@ def summit(q):
     front('summit', 1200, 1200, 5.0, q, 0)
 
 
+# ------------------------------------------------------------------ Find the Grinch: every player is a snowman, and one of them is a costume
+# The snowman's parts share one frame, so the page can stack them, dye the scarf and lift the head off.
+def part(name, q): front(name, 1000, 1150, 4.45, q, 0.76)
+
+
+def snowman_body(q):
+    w = mat(SNOW); tw = mat('#4a2f1e'); dk = mat('#241a1c')
+    ball((0, 0, -0.02), (1.18, 1.05, 1.08), w, hairy=0.03, lump=0.05, count=9000)
+    for z in (0.42, 0.06, -0.3): ball((0, -1.02 + 0.1 * abs(z), z), (0.085, 0.05, 0.085), dk, hairy=0.01, lump=0.02)
+    for d in (-1, 1):
+        hand = (1.5 * d, -0.22, 0.86 if d > 0 else 0.62)
+        rope([(0.98 * d, -0.1, 0.34), (1.26 * d, -0.18, 0.5), hand], 0.055, tw, radii=[1.1, 1, 0.8], hairy=0.008, lump=0.01)
+        for k in (-0.17, 0.02, 0.2): rope([hand, (hand[0] + 0.09 * d + k * 0.3, -0.22, hand[2] + 0.1), (hand[0] + 0.14 * d + k * 0.5 * d, -0.22, hand[2] + 0.22 - abs(k) * 0.3)], 0.032, tw, hairy=0.006, lump=0)
+    part('snowman-body', q)
+
+
+def snowman_scarf(q):
+    """Cream, because the game dyes it a different colour for everyone."""
+    c = mat('#fff3dc')
+    ring((0, -0.02, 0.98), 0.6, 0.19, c, rot=(R(5), 0, 0), hairy=0.026, lump=0.05, count=7000)
+    with group((0.36, -0.76, 0.84), (R(-8), R(-10), 0)):
+        rope([(0, 0, 0.06), (0.05, -0.08, -0.32), (0.07, -0.08, -0.74)], 0.15, c, radii=[0.8, 1.05, 1.15], hairy=0.026, lump=0.04)
+        for k in range(5): rope([(-0.07 + 0.07 * k, -0.08, -0.78), (-0.08 + 0.075 * k, -0.08, -0.98)], 0.022, c, hairy=0.01, lump=0)
+    ball((0.33, -0.74, 0.9), (0.2, 0.14, 0.17), c, hairy=0.024, lump=0.03)
+    part('snowman-scarf', q)
+
+
+def snow_head(cross):
+    w = mat(SNOW); dk = mat('#241a1c')
+    with group((0, 0, 1.56), (0, R(-5 if cross else 3), 0)):
+        ball((0, 0, 0), (0.78, 0.72, 0.72), w, hairy=0.028, lump=0.045, count=8000)
+        rope([(0, -0.68, 0.0), (0.22, -0.92, -0.02), (0.5, -1.05, -0.09)], 0.125, mat('#d9752c'), radii=[1, 0.62, 0.2], hairy=0.012, lump=0.02)
+        for d in (-1, 1):
+            ball((0.28 * d, -0.65, 0.17), (0.085, 0.05, 0.05 if cross else 0.1), dk, hairy=0.008, lump=0)
+            ball((0.44 * d, -0.6, -0.14), (0.13, 0.05, 0.08), mat('#e7a28f'), hairy=0.014, lump=0)
+            if cross: rope([(0.12 * d, -0.71, 0.25), (0.28 * d, -0.7, 0.34), (0.44 * d, -0.6, 0.4)], 0.034, dk, hairy=0.01, lump=0)
+        for k in range(5):
+            t = (k - 2) / 2
+            ball((0.27 * t, -0.68 + 0.05 * abs(t), (-0.4 + 0.1 * (1 - t * t)) if cross else (-0.26 - 0.1 * (1 - t * t))), 0.038, dk, hairy=0.006, lump=0)
+        # a wine bowler with holly in the band
+        with group((0.05, 0.04, 0.56), (R(-6), R(7), 0)):
+            lathe((0, 0, 0), [(0, 0.02), (0.82, 0.0), (0.85, 0.06), (0.56, 0.1), (0.54, 0.5), (0.4, 0.64), (0, 0.68)], mat('#7a1219'), hairy=0.018, lump=0.03)
+            ring((0, 0, 0.16), 0.55, 0.06, mat(GOLD), hairy=0.012, lump=0)
+            for d in (-1, 1):
+                with group((-0.3 + 0.12 * d, -0.55, 0.22), (0, R(35 * d), 0)): ball((0, 0, 0), (0.17, 0.05, 0.075), mat(FIR), hairy=0.012, lump=0)
+            ball((-0.3, -0.62, 0.19), 0.065, mat(RED), hairy=0.01, lump=0)
+
+
+def grinch_head():
+    """Round the origin, radius about 0.78, facing -y. Our own rascal: round, woolly, with ears, one fang and far too much eyebrow."""
+    g = mat('#6f9a38'); deep = mat('#4c7426'); pale = mat('#a3bf66'); dk = mat(DARK, 'smooth', rough=0.2)
+    ball((0, 0, 0), (0.8, 0.68, 0.7), g, hairy=0.055, lump=0.05, count=15000)
+    ball((0, -0.42, -0.2), (0.56, 0.42, 0.36), pale, hairy=0.028, lump=0.03, count=7000)
+    ball((0, -0.84, 0.02), (0.12, 0.09, 0.085), mat('#5b2430'), hairy=0.01, lump=0)
+    rope([(-0.5, -0.64, -0.06), (-0.32, -0.81, -0.23), (0, -0.87, -0.3), (0.32, -0.81, -0.21), (0.53, -0.62, 0.02)], 0.034, mat('#2a1208'), hairy=0, lump=0)
+    with group((0.2, -0.88, -0.3), (0, R(8), 0)): rope([(0, 0, 0.02), (0, -0.01, -0.06), (0, 0, -0.13)], 0.05, mat(SNOW, 'smooth', rough=0.4), radii=[1, 0.8, 0.1], **BARE)
+    for d in (-1, 1):
+        ball((0.27 * d, -0.68, 0.19), (0.185, 0.1, 0.165), mat('#f0cf4e', 'smooth', rough=0.3), **BARE)
+        ball((0.27 * d + 0.05, -0.775, 0.16), (0.06, 0.03, 0.08), dk, **BARE)
+        ball((0.27 * d + 0.03, -0.81, 0.19), 0.016, mat('#ffffff', 'glow', power=1.5), **BARE)
+        rope([(0.05 * d, -0.8, 0.3), (0.28 * d, -0.78, 0.42), (0.6 * d, -0.6, 0.6)], 0.085, deep, radii=[0.8, 1.1, 0.5], hairy=0.035, lump=0.03)
+        rope([(0.64 * d, 0, 0.2), (0.98 * d, -0.04, 0.36), (1.26 * d, -0.04, 0.62)], 0.19, g, radii=[1.1, 0.8, 0.12], hairy=0.05, lump=0.02)
+        rope([(0.78 * d, -0.14, 0.24), (0.98 * d, -0.17, 0.36), (1.12 * d, -0.14, 0.5)], 0.08, mat('#c98c7c'), radii=[1, 0.8, 0.2], hairy=0.015, lump=0)
+        wool((0.62 * d, -0.22, -0.26), (0.2, 0.2, 0.24), g, curl=0.05)
+
+
+def grinch_mask(q):
+    """His head where the snowman's was."""
+    with group((0, 0, 1.58), (0, R(-4), 0)):
+        grinch_head()
+        for x, h, l in ((-0.12, 0.42, -0.2), (0.02, 0.56, 0.06), (0.14, 0.4, 0.28)): rope([(x, 0, 0.6), (x + l * 0.4, -0.02, 0.6 + h * 0.6), (x + l, -0.02, 0.6 + h)], 0.085, mat('#6f9a38'), radii=[1.2, 0.8, 0.1], hairy=0.05, lump=0)
+    part('grinch-mask', q)
+
+
+def grinch(q):
+    """The whole rascal, creeping off with a sack of other people's presents."""
+    g = mat('#6f9a38'); sack = mat('#a5733f')
+    studio((0, 0, 1.6), 0.95); floor_shadow()
+    for x, y, lift in ((0.55, -0.25, 0.2), (-0.35, 0.15, 0)):
+        rope([(x * 0.55, y, 1.0), (x * 0.9, y - 0.05, 0.6 + lift * 0.5), (x, y, 0.22 + lift)], 0.19, g, radii=[1.15, 1, 0.8], hairy=0.06, lump=0.02)
+        ball((x + 0.13, y - 0.16, 0.14 + lift), (0.34, 0.27, 0.15), g, rot=(0, R(-12 if lift else 0), 0), hairy=0.05, lump=0.02)
+    ball((0, 0, 1.42), (0.72, 0.62, 0.78), g, rot=(0, R(8), 0), hairy=0.08, lump=0.05, count=16000)
+    ball((0.06, -0.3, 1.32), (0.54, 0.46, 0.6), mat('#a3bf66'), hairy=0.03, lump=0.03, count=7000)
+    with group((0.2, -0.16, 2.6), (0, R(6), R(14))):
+        grinch_head()
+        with group((0.0, 0.06, 0.46), (R(-8), R(-8), 0)): santa_hat(0, 0.6, 1)
+    # a finger to his lips, and the sack over the other shoulder
+    rope([(0.6, -0.1, 1.85), (1.05, -0.45, 1.65), (0.78, -0.98, 2.02)], 0.15, g, radii=[1.1, 1, 0.8], hairy=0.06, lump=0.02)
+    ball((0.72, -1.04, 2.1), (0.17, 0.14, 0.15), g, hairy=0.04, lump=0)
+    rope([(0.68, -1.08, 2.14), (0.6, -1.12, 2.3), (0.55, -1.12, 2.42)], 0.06, g, hairy=0.03, lump=0)
+    rope([(-0.5, -0.15, 1.9), (-0.95, -0.45, 2.0), (-0.98, -0.25, 2.45)], 0.15, g, radii=[1.1, 1, 0.85], hairy=0.06, lump=0.02)
+    ball((-0.98, -0.22, 2.5), 0.17, g, hairy=0.04, lump=0)
+    ball((-1.35, 0.45, 1.72), (0.95, 0.75, 1.02), sack, hairy=0.02, lump=0.07, count=8000)
+    rope([(-1.2, 0.15, 2.45), (-1.0, -0.15, 2.58), (-0.9, -0.28, 2.86)], 0.2, sack, radii=[1.3, 0.8, 1.5], hairy=0.02, lump=0.04)
+    ring((-0.99, -0.2, 2.62), 0.17, 0.04, mat(GOLD), rot=(R(25), R(10), 0), hairy=0.01, lump=0)
+    with group((-1.6, -0.35, 1.55), (R(20), R(-14), R(12)), 0.5): gift(0.9, CREAM, RED)
+    camera((0, -17, 2.2), (-0.22, 0, 1.72), 118)
+    render('grinch', 1000, 1100, 128 if q else 32, scale=100 if q else 45)
+
+
+def secret_box(q):
+    """The box everyone peeps into. Its lid is a picture of its own, so it can be lifted."""
+    block((0, 0, 0.6), (2.0, 2.0, 1.3), mat(CREAM), hairy=0.014, lump=0.012)
+    block((0, 0, 0.6), (0.34, 2.06, 1.31), mat(RED), round_=0.02, hairy=0.016, lump=0)
+    for x, z in ((-0.68, 0.95), (0.62, 0.3), (-0.6, 0.25), (0.7, 0.92)): star((x, -1.02, z), 0.15, mat(GOLD))
+    front('secret-box', 900, 900, 3.0, q, 1.05)
+
+
+def secret_lid(q):
+    block((0, 0, 1.38), (2.2, 2.2, 0.36), mat(CREAM), hairy=0.014, lump=0.012)
+    block((0, 0, 1.38), (0.36, 2.26, 0.37), mat(RED), round_=0.02, hairy=0.016, lump=0)
+    for d in (-1, 1):
+        rope([(0, -0.5, 1.64), (0.46 * d, -0.55, 2.16), (0.78 * d, -0.55, 1.9), (0.42 * d, -0.55, 1.66), (0, -0.5, 1.66)], 0.11, mat(RED), hairy=0.02, lump=0)
+        rope([(0, -0.6, 1.64), (0.3 * d, -0.95, 1.6), (0.5 * d, -1.16, 1.4)], 0.085, mat(RED), hairy=0.018, lump=0)
+    ball((0, -0.62, 1.7), (0.17, 0.14, 0.15), mat(RED), hairy=0.018, lump=0)
+    front('secret-lid', 900, 900, 3.0, q, 1.05)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
@@ -766,6 +885,8 @@ SCENES = {
     'chimney': chimney, 'baubles': baubles, 'scroll': scroll, 'clock': clock, 'lantern': lantern, 'moon': moon, 'garland': garland, 'digits': digits, 'rocket': rocket, 'bottle': bottle,
     'tin': tin, 'lid': lid, 'seal': seal, 'slip': slip,
     'climber': climber, 'treetop': treetop, 'house-a': house_a, 'house-b': house_b, 'church': church, 'cloud': cloud, 'parachute': parachute, 'gingerbread': gingerbread, 'planet': planet, 'summit': summit, 'coal': coal, 'cane': cane, 'bell': bell, 'tinsel': tinsel,
+    'snowman-body': snowman_body, 'snowman-scarf': snowman_scarf, 'grinch-mask': grinch_mask, 'grinch': grinch, 'secret-box': secret_box, 'secret-lid': secret_lid,
+    'snowman-head': lambda q: (snow_head(False), part('snowman-head', q)), 'snowman-cross': lambda q: (snow_head(True), part('snowman-cross', q)),
 }
 for name in [a for a in args if a != 'draft']:
     reset()

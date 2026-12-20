@@ -142,6 +142,17 @@ A Christmas game at `/chrillion/`, for one person or up to eight: the rarer a tr
 An AI on OpenRouter judges answers that are not on a question's list. The key is the one Resolution Roulette uses (§11). The stack is still called `KrisKrill`, the game's first name, so that its live addresses in `web/.env.production` do not change.
 
 ## 13. Room codes
-Every game uses six letters: two for the game (`AP` Don't Wake Appachan, `RR` Resolution Roulette, `CH` Chrillion) and four for the room. `shared/codes.ts` reads and checks them. Servers only know the room's four letters: each game's connection file adds the first two when it shows a code and drops them when it joins, so the servers did not have to change together.
+Every game uses six letters: two for the game (`AP` Don't Wake Appachan, `RR` Resolution Roulette, `CH` Chrillion, `FG` Find the Grinch) and four for the room. `shared/codes.ts` reads and checks them. Servers only know the room's four letters: each game's connection file adds the first two when it shows a code and drops them when it joins, so the servers did not have to change together.
 
 The join box on the landing page asks for a name and a code, then `web/src/join.ts` hands both to the right game, which goes straight into the room. Typing another game's code inside a game does the same. Invite links (`?join=CODE`) still ask for a name.
+
+## 14. Find the Grinch
+A word game at `/grinch/`, in `web/src/grinch`. Everyone sees the same secret word except the Grinch, who only learns what kind of thing it is. Give clues, pull off a head, and a caught Grinch may still steal points by naming the word.
+
+- **The rules** are plain functions in `game.ts`, with every word in `words.ts`. The screens draw a `View`, which never holds the word or who the Grinches are until the round is over.
+- **One phone** (3 to 12 people) needs no server. The game is saved in `localStorage` after every step, and a damaged save is thrown away.
+- **Own phones** (3 to 8 people) uses the Chrillion relay as it is, so there is nothing more to deploy. The host's browser runs the game (`table.ts`).
+- **Secrets on a shared relay.** The relay sends the host's messages to every guest alike. Each guest therefore gives the host a long random number when joining, and their card is scrambled with a fresh part of it each round. The numbers are used again after 12 rounds. The host's own browser knows everything, as in the other games.
+- **Coming back.** A phone that lost its connection proves who it was with the same number and gets its seat, card and points back. If the host leaves, the room closes.
+- **Points:** 3 for a Grinch who gets away, 2 for a caught Grinch who names the word, 1 to each snowman per caught Grinch, and 1 more for voting for a Grinch on your own phone.
+- **Art:** `web/tools/felt_scenes.py`, then `node tools/convert-grinch.mjs`.

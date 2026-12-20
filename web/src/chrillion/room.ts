@@ -1,5 +1,5 @@
-// The connection to a room on the relay. While developing, the dev server has its own rooms; otherwise set VITE_CHRILLION_WS_URL.
-import { roomPart, withGame } from '../../../shared/codes';
+// The connection to a room on the relay, for Chrillion and Find the Grinch: the relay only passes messages, so they share it. While developing, the dev server has its own rooms; otherwise set VITE_CHRILLION_WS_URL.
+import { type GameId, roomPart, withGame } from '../../../shared/codes';
 import type { JoinMessage, RelayMessage } from '../../../shared/chrillion/protocol';
 
 const URL = (import.meta.env.VITE_CHRILLION_WS_URL as string | undefined)
@@ -11,7 +11,7 @@ export type Incoming = { type: string; from?: string } & Record<string, unknown>
 export interface Room { code: string; id: string; host: boolean; send(message: object): void; close(): void }
 
 /** Opens a new room, or joins one if given a code. Rejects with a message fit to show the player. */
-export function openRoom(name: string, code: string | undefined, onMessage: (m: Incoming) => void, onClosed: () => void): Promise<Room> {
+export function openRoom(name: string, code: string | undefined, onMessage: (m: Incoming) => void, onClosed: () => void, game: GameId = 'chrillion'): Promise<Room> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(URL);
     let room: Room | null = null;
@@ -31,7 +31,7 @@ export function openRoom(name: string, code: string | undefined, onMessage: (m: 
       if (reply.type === 'refused') fail(reply.reason);
       if (reply.type !== 'joined') return;
       clearTimeout(timer);
-      room = { code: withGame('chrillion', reply.room), id: reply.id, host: code === undefined, send, close: () => { done = true; socket.close(); } };
+      room = { code: withGame(game, reply.room), id: reply.id, host: code === undefined, send, close: () => { done = true; socket.close(); } };
       resolve(room);
     };
     socket.onclose = () => {

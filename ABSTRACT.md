@@ -1,4 +1,6 @@
-# Don't Wake Appachan — Final Abstract
+# Don't Wake Appachan: the plan from day one
+
+> **This is where we started, not what we shipped.** It was written on 17 December, when the project was one game. Several ideas here were never built, such as the leaderboard, spectators, pings and the photo album. For what exists today, read [README.md](README.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
 > Complete feature summary. Detailed rules and tables: `DESIGN.md`.
 

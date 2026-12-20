@@ -1,4 +1,8 @@
-# Design
+# Don't Wake Appachan: the rules
+
+How the 3D game works under the hood. [Back to the main README](README.md)
+
+![Walking up to the house at night](docs/images/appachan.webp)
 
 ## Loop
 Cross the yard, enter the house, take the key (always under Appachan's pillow, upstairs), open the right tin on either floor (one cake, four decoys), and carry the cake to the gate. Everything you do makes noise; the family and Kuttan wake by distance, walls and floors.

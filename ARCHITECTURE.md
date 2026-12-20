@@ -1,6 +1,8 @@
-# Don't Wake Appachan — Architecture
+# Plum Cake Club: how it works
 
-![Architecture](architecture.svg)
+![Every path from a player's browser to AWS](docs/images/architecture.webp)
+
+Sections 1 to 10 cover Don't Wake Appachan, the first game and the one the project began with. The others follow: [Resolution Roulette](#11-resolution-roulette), [Chrillion](#12-chrillion), [room codes](#13-room-codes), [Find the Grinch](#14-find-the-grinch), [phones](#15-phones) and [Christmas Friend](#16-christmas-friend). [Back to the main README](README.md)
 
 Locked stack: TypeScript · Babylon.js · laptop first · custom Blender `.glb` · API Gateway WebSocket + Lambda relay (host-authoritative) · AWS CDK · Vite · Amplify Hosting. Game rules: `DESIGN.md`. Features: `ABSTRACT.md`.
 
@@ -12,52 +14,49 @@ Locked stack: TypeScript · Babylon.js · laptop first · custom Blender `.glb` 
 
 ## 2. Repo layout
 ```
-winthack/
+plum cake club/
 ├─ web/                    Vite + TypeScript + Babylon.js
 │  ├─ public/models/       .glb from Blender (house, family, props)
 │  ├─ public/voices/       pre-made Polly mp3, one per line in src/audio/voiceLines.json
 │  ├─ public/sounds/       night, cat and carol recordings; sources in CREDITS.md
 │  └─ src/
-│     ├─ ui/               lobby, HUD, pings, subtitles, end screen, spectator
-│     ├─ game/             house loader, navmesh, player, cameras, interactables
-│     ├─ sim/              HOST ONLY: seed RNG, family FSM, noise, events, cake/win
+│     ├─ ui/               intro film, map, character looks, touch controls
+│     ├─ game/             3D scene, house and character models
+│     ├─ sim/              HOST ONLY: seed RNG, family FSM, noise, path finding, events, cake/win
 │     ├─ audio/            mic loudness + calibration, excuse PCM recorder, sfx/voices
 │     └─ net/              WebSocket client (snapshots, interpolation), HTTP client
 ├─ shared/protocol.ts      message + API types (used by web and infra)
 ├─ infra/                  AWS CDK app (TypeScript)
 │  ├─ lib/appachan-stack.ts
-│  └─ lambda/              relay.ts · excuseJudge.ts · gameEnd.ts
+│  └─ lambda/              relay.ts · excuseJudge.ts · gameEnd.ts · roulette.ts · friend.ts
+├─ chrillion/infra/        a second CDK app, for Chrillion and Find the Grinch (§12)
 ├─ scripts/gen-voices.mjs  voiceLines.json → Polly → web/public/voices
-└─ blender/                .blend sources
+└─ docs/images/            pictures for the READMEs
 ```
 
 ## 3. Frontend (browser)
 | Module | Job |
 |---|---|
-| `game/house` | Load `.glb`, baked moonlight, live torch lights, hide spots, cake spots, object spawn points |
-| `game/navmesh` | Babylon Recast navmesh for family pathfinding |
-| `game/player` | Keyboard + mouse movement, crouch/slow, interact, hide |
-| `game/camera` | Top-down main · V = third-person (fade walls between camera and player) · fixed first-person cam per hide spot |
-| `sim/*` (host only) | Seed RNG · family FSM (SLEEP → STIR → SEARCH → CHASE → RETURN) · noise falloff by distance + walls → wake meters · event director · cake/key/decoys · win/lose |
+| `game/house` | Load `.glb`, moonlight, live lamps and torches |
+| `main.ts` | Keyboard, mouse and touch: move, sneak, use, hide, throw. The third-person camera follows the player; V changes the distance |
+| `sim/*` (host only) | Seed RNG · family FSM (SLEEP → STIR → SEARCH → CHASE → RETURN) · path finding on the floor grid · noise falloff by distance + walls → wake meters · event director · cake/key/decoys · win/lose |
 | `audio/mic` | `getUserMedia` → `AnalyserNode` → smoothed loudness above 3 s calibration; key/tap fallback |
 | `audio/excuse` | Capture 16 kHz 16-bit PCM clip (~6 s) from the same mic stream |
 | `net/ws` | Send input 10 Hz; apply host snapshots with interpolation |
-| `net/http` | `/excuse`, `/game-end`, `/leaderboard` |
+| `net/http` | `/excuse`, `/game-end` |
 
 ## 4. Backend (AWS, CDK)
 | Resource | Details |
 |---|---|
 | API Gateway WebSocket API | Routes `$connect`, `$disconnect`, `$default` → `relay` |
-| API Gateway HTTP API | `POST /excuse` → `excuseJudge` · `POST /game-end` → `gameEnd` · `GET /leaderboard` → `leaderboard`; stage throttling |
+| API Gateway HTTP API | `POST /excuse` → `excuseJudge` · `POST /game-end` → `gameEnd`; stage throttling |
 | λ `relay` | Join/leave rooms; relay guest → host only, host → everyone (`postToConnection`); validate message type and size (≤ 8 KB) |
 | λ `excuseJudge` | PCM → Transcribe Streaming (en-IN) → Bedrock verdict JSON → Polly reply audio |
-| λ `gameEnd` | Event log → Bedrock diary → Polly narration → S3; save result + leaderboard row in DynamoDB; return presigned URLs |
-| λ `leaderboard` | Query today's `LB#date` partition, top 10 |
-| DynamoDB `appachan` | One table, on-demand, TTL (see §6) |
-| S3 `media` | Private; diary mp3, share cards, photo album; presigned GET URLs |
+| λ `gameEnd` | Event log → Bedrock diary → Polly narration → S3; return a presigned URL |
+| DynamoDB `Rooms` | On-demand, TTL (see §6) |
+| S3 `Media` | Private; diary mp3s, deleted after 7 days; presigned GET URLs |
 | Bedrock · Transcribe · Polly | Managed AI |
 | CloudWatch · IAM | Logs and metrics; one least-privilege role per Lambda |
-| Cognito | Later (family accounts / Hall of Fame) |
 | Amplify Hosting | Builds `web/` on git push; CloudFront CDN; HTTPS |
 
 ## 5. WebSocket messages (`shared/protocol.ts`)
@@ -83,14 +82,13 @@ The relay reads only `join`. It stamps `from` on guest messages, and checks size
 | `ROOM#<code>` | `HOST` or `GUEST#<connId>` | `id`, `ttl` |
 | `CONN#<connId>` | `META` | `room`, `host`, `ttl` |
 
-The leaderboard and saved results are not built yet.
+There is no leaderboard, and results are not saved.
 
 ## 7. Main flows
 1. **Load** — Amplify serves the Vite build, `.glb` models and voice mp3s over HTTPS (HTTPS is required for the mic).
 2. **Realtime** — host opens a room (`join`) → guests join with the code (everyone gives a name first) → the waiting room lists who is in → host presses start → the story plays for all → guests send `input` → `relay` forwards to the host → host simulates → `snapshot` to the guests. Guests walk at once on their own screen; the host puts them back after an impossible move.
 3. **Caught** — the snapshot marks the cousin as questioned → that player speaks or types → `POST /excuse` with the talk so far → Transcribe → Bedrock returns `{ done, believed, reply }` → Polly speaks the reply → guest sends `answer` → host applies it. The night goes on for the others; alone, it waits. Not believed: that cousin is in bed and watches the rest. The adult who caught them waits during questioning.
-4. **Game end** — host posts the event log (capped, ≤ 200 entries) and names → Bedrock writes the diary → Polly narrates → S3 → DynamoDB result + leaderboard row → presigned links back to all players.
-5. **Leaderboard** — `GET /leaderboard` → query `LB#today`.
+4. **Game end** — host posts the event log (capped, ≤ 200 entries) and names → Bedrock writes the diary → Polly narrates → S3 → a presigned link back to the host, who passes the text on to the guests.
 
 ## 8. Latency budget
 | Path | Target |
@@ -181,7 +179,7 @@ A Secret Santa by post at `/friend/`, for 3 to 24 people over days or weeks. ("C
 - **What gives nothing away.** Everyone gets the same notice ("look in your stocking again"), and only those who changed see "You have someone new". The organiser is told that too. Pairs lock after the draw, because watching what a new pair changes would reveal it. The gift day can then only move later, because the names come out that day (midnight, Indian time).
 - **If no repair is possible** (fewer than three left, or the pairs block it), the group goes back to gathering. The old draw is kept on the server, so the next one still changes as little as it can.
 - **Latecomers** wait until the organiser lets them in. One other person changes.
-- **Who you are** is a 128-bit token in `localStorage`, or your own link (`/friend/#CODE.token`), whose token the browser never sends in an address. There is no account and no email, so the page cannot message anyone: the organiser gets a message to paste into the family group.
+- **Who you are** is a 128-bit token in `localStorage`, or your own link (`/friend/#CODE.token`), whose token the browser never sends in an address. There is no account and no email, so the page cannot message anyone: the organiser gets a message to paste into the group chat.
 - **Private data:** a wishlist and an address go to their writer and to the person buying for them. A group is deleted 30 days after its gift day, and a person's details as soon as they leave. Whoever runs the AWS account can read the table. Anyone with a code can join before the draw, so the organiser is asked to check the names.
 - **Turning it on:** `cdk deploy` in `infra/`. The page uses `VITE_API_URL`, so there is no new variable.
 - **Art:** `web/tools/felt_scenes.py`, then `node tools/convert-friend.mjs`.

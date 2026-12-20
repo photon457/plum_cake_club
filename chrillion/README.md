@@ -1,6 +1,8 @@
 # Chrillion
 
-A Christmas game at `/chrillion/`. Seven questions, 25 seconds each, one answer. Any true answer lifts your star off the Christmas tree, and the fewer people who would say it, the higher it goes: past the rooftops, the wool clouds, Santa's flight path and the northern lights, up to the Christmas Star at 7,000 m. (It was first called KrisKrill; the old address sends people on.)
+![A star flies past the clouds after a rare answer](../docs/images/chrillion.webp)
+
+One of the five games in [Plum Cake Club](../README.md), at `/chrillion/`. Seven questions, 25 seconds each, one answer. Any true answer lifts your star off the Christmas tree, and the fewer people who would say it, the higher it goes: past the rooftops, the wool clouds, Santa's flight path and the northern lights, up to the Christmas Star at 7,000 m. (It was first called KrisKrill; the old address sends people on.)
 
 - **Today's climb:** the same seven questions for everyone, once a day. No question returns until the whole bank has been used.
 - **Free climb:** a random seven, as often as you like.
@@ -8,8 +10,11 @@ A Christmas game at `/chrillion/`. Seven questions, 25 seconds each, one answer.
 
 ## Run it
 
+From the `web` folder:
+
 ```powershell
-npm --prefix web run dev
+npm install
+npm run dev
 ```
 
 Then open http://localhost:5173/chrillion/. The dev server has its own judge and rooms, so nothing else is needed. For the AI judge, put this in `web/.env.local` (never in a `VITE_` variable, which everyone can read) and start the dev server again:
@@ -62,9 +67,13 @@ The prompt is `SYSTEM` in `shared/chrillion/judge.ts`. What the player typed is 
 
 ## Deploy the backend
 
+The stack holds two functions: `answer` judges answers, and `relay` keeps rooms together for this game and for Find the Grinch.
+
+From the `chrillion/infra` folder:
+
 ```powershell
-npm --prefix chrillion/infra install
-npm --prefix chrillion/infra run deploy
+npm install
+npm run deploy
 ```
 
 The stack keeps its first name, `KrisKrill`, so it updates the live one and its addresses in `web/.env.production` stay the same. The key is a SecureString in Parameter Store, in `ap-southeast-2`, named `/family-games/openrouter-key`, shared with Resolution Roulette. Add it in the AWS console under Systems Manager, Parameter Store.
@@ -73,8 +82,10 @@ Until this version is deployed, the live server still judges with Bedrock, gives
 
 ## More questions
 
+From the `chrillion/infra` folder:
+
 ```powershell
-npm --prefix chrillion/infra run questions
+npm run questions
 ```
 
 Writes new ones into the bank with an AI on OpenRouter, using the key in `web/.env.local`. Anything that fails `faults()` is dropped, but it can't tell whether an answer is true, so read them before you commit.

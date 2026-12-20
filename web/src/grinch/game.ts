@@ -9,7 +9,11 @@ export const OPTIONS = 8; // words a caught Grinch chooses between
 export const POINTS = { away: 3, stole: 2, caught: 1, eye: 1 };
 export const SCARVES = ['#e0524a', '#4f9f6e', '#f0bf52', '#5b93c4', '#e07fa0', '#9a6cc0', '#e98a3c', '#58b8b0', '#8f5a3c', '#f4e6ca', '#7f8896', '#b9d05a'];
 
-export type Phase = 'lobby' | 'look' | 'talk' | 'vote' | 'verdict' | 'steal' | 'scores';
+export const CLUES = 2; // times round the table, when clues are typed
+export const CLUE_LENGTH = 24;
+export const CLUE_SECONDS = 45;
+
+export type Phase = 'lobby' | 'look' | 'clue' | 'talk' | 'vote' | 'verdict' | 'steal' | 'scores';
 export interface Player {
   id: string; name: string; points: number; scarf: number;
   /** Was dealt a card this round. Latecomers wait for the next one. */
@@ -21,6 +25,10 @@ export interface Game {
   phase: Phase; players: Player[]; round: number;
   /** How many Grinches next time, and how long to talk (0: no clock). */
   grinches: number; minutes: number;
+  /** Playing apart: clues are typed one at a time, and there is a chat. */
+  typed: boolean;
+  /** In the order they were given. '' is somebody who ran out of time. */
+  clues: { id: string; text: string }[];
   word: string; hint: string; used: string[];
   culprits: string[];
   first: string;
@@ -34,7 +42,7 @@ export interface Game {
   gained: Record<string, number>;
   ends: number;
 }
-export const NEW: Game = { phase: 'lobby', players: [], round: 0, grinches: 1, minutes: 3, word: '', hint: '', used: [], culprits: [], first: '', looked: [], votes: {}, out: [], latest: [], last: false, options: [], pick: '', gained: {}, ends: 0 };
+export const NEW: Game = { phase: 'lobby', players: [], round: 0, grinches: 1, minutes: 3, typed: false, clues: [], word: '', hint: '', used: [], culprits: [], first: '', looked: [], votes: {}, out: [], latest: [], last: false, options: [], pick: '', gained: {}, ends: 0 };
 
 /** Snowmen are always in the majority, and three rascals are plenty. */
 export const maxGrinches = (players: number) => Math.max(1, Math.min(3, Math.floor((players - 1) / 2)));
@@ -77,7 +85,7 @@ export function deal(g: Game): Game {
   const ids = shuffled(players.map((p) => p.id));
   const grinches = Math.min(g.grinches, maxGrinches(players.length));
   return {
-    ...NEW, phase: 'look', players, round: g.round + 1, grinches, minutes: g.minutes, word, hint, used: [...(fresh.length ? g.used : []), word],
+    ...NEW, phase: 'look', players, round: g.round + 1, grinches, minutes: g.minutes, typed: g.typed, word, hint, used: [...(fresh.length ? g.used : []), word],
     culprits: ids.slice(0, grinches), first: shuffled(ids)[0],
   };
 }
@@ -89,7 +97,34 @@ export function look(g: Game, id: string, now: number): Game {
 /** The talking starts once everyone who is still here has looked. */
 export function startTalk(g: Game, now: number): Game {
   if (g.phase !== 'look' || !g.looked.length || dealt(g).some((p) => !p.away && !g.looked.includes(p.id))) return g;
-  return { ...g, phase: 'talk', ends: g.minutes ? now + g.minutes * 60_000 : 0 };
+  return g.typed ? nextClue(g, now) : talk(g, now);
+}
+const talk = (g: Game, now: number): Game => ({ ...g, phase: 'talk', ends: g.minutes ? now + g.minutes * 60_000 : 0 });
+
+/** The table, starting with whoever goes first. */
+export function inOrder<T extends { id: string }>(players: T[], first: string): T[] {
+  const at = Math.max(0, players.findIndex((p) => p.id === first));
+  return [...players.slice(at), ...players.slice(0, at)];
+}
+/** Whose clue it is, or ''. */
+export const turnOf = (g: Game) => { const order = inOrder(dealt(g), g.first); return g.phase === 'clue' ? order[g.clues.length % order.length]?.id ?? '' : ''; };
+/** Moves on to the next person who is here, or to the talking once everyone has had their turns. */
+export function nextClue(g: Game, now: number): Game {
+  const order = inOrder(dealt(g), g.first), clues = [...g.clues];
+  while (clues.length < order.length * CLUES && order[clues.length % order.length].away) clues.push({ id: order[clues.length % order.length].id, text: '' });
+  return clues.length < order.length * CLUES ? { ...g, phase: 'clue', clues, ends: now + CLUE_SECONDS * 1000 } : talk({ ...g, clues }, now);
+}
+export const tidy = (text: string, most: number) => text.replace(/\s+/g, ' ').trim().slice(0, most);
+/** Does this give the word away? "An elf" is given away by "elf" and "elfs", but not by "myself". */
+export function tells(text: string, word: string): boolean {
+  const plain = (t: string) => ` ${t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}`;
+  const secret = plain(word).replace(/^ (a|an|the) /, ' ');
+  return Boolean(word) && (plain(text).includes(secret) || plain(text).replace(/ /g, '') === secret.replace(/ /g, ''));
+}
+export function clue(g: Game, id: string, text: string, now: number): Game {
+  const said = tidy(text, CLUE_LENGTH);
+  if (turnOf(g) !== id || (said && !g.culprits.includes(id) && tells(said, g.word))) return g;
+  return nextClue({ ...g, clues: [...g.clues, { id, text: said }] }, now);
 }
 export const startVote = (g: Game): Game => (g.phase === 'talk' ? { ...g, phase: 'vote', ends: 0 } : g);
 
@@ -137,7 +172,7 @@ function score(g: Game): Game {
   }
   return { ...g, phase: 'scores', gained, players: g.players.map((p) => ({ ...p, points: p.points + (gained[p.id] ?? 0) })) };
 }
-export const toLobby = (g: Game): Game => ({ ...NEW, players: g.players.filter((p) => !p.away).map((p) => ({ ...p, points: 0, dealt: false })), grinches: g.grinches, minutes: g.minutes, used: g.used });
+export const toLobby = (g: Game): Game => ({ ...NEW, players: g.players.filter((p) => !p.away).map((p) => ({ ...p, points: 0, dealt: false })), grinches: g.grinches, minutes: g.minutes, typed: g.typed, used: g.used });
 
 // ---- What everyone may know
 
@@ -148,19 +183,20 @@ export const cardOf = (g: Game, id: string): Card | null => {
   return { grinch, word: grinch ? '' : g.word, hint: g.hint };
 };
 
-export interface View extends Pick<Game, 'phase' | 'players' | 'round' | 'grinches' | 'minutes' | 'first' | 'looked' | 'latest' | 'last' | 'options' | 'pick' | 'gained'> {
+export interface View extends Pick<Game, 'phase' | 'players' | 'round' | 'grinches' | 'minutes' | 'typed' | 'clues' | 'first' | 'looked' | 'latest' | 'last' | 'options' | 'pick' | 'gained'> {
   voted: string[];
+  turn: string;
   /** Which of `latest` turned out green. */
   green: string[];
   /** Only once the round is over. */
   word: string; culprits: string[]; votes: Record<string, string>;
-  /** Milliseconds left to talk, or 0. */
+  /** Milliseconds left to talk or give a clue, or 0. */
   left: number;
 }
 export function viewOf(g: Game, now: number): View {
-  const { phase, players, round, grinches, minutes, first, looked, latest, last, options, pick, gained } = g, over = phase === 'scores';
+  const { phase, players, round, grinches, minutes, typed, clues, first, looked, latest, last, options, pick, gained } = g, over = phase === 'scores';
   return {
-    phase, players, round, grinches, minutes, first, looked, latest, last, options, pick, gained, voted: Object.keys(g.votes),
+    phase, players, round, grinches, minutes, typed, clues, first, looked, latest, last, options, pick, gained, turn: turnOf(g), voted: Object.keys(g.votes),
     green: latest.filter((id) => g.culprits.includes(id)), word: over ? g.word : '', culprits: over ? g.culprits : [], votes: over ? g.votes : {},
     left: g.ends ? Math.max(0, g.ends - now) : 0,
   };

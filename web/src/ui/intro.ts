@@ -61,7 +61,9 @@ export const INTRO: Scene[] = [
     seconds: 6.5,
     from: { eye: w({ x: 21.5, y: 33.6 }, 1.9), target: w({ x: 21.5, y: 24 }, 1.4) },
     to: { eye: w({ x: 21.5, y: 32.3 }, 1.7), target: w({ x: 21.5, y: 22 }, 1.6) },
-    caption: 'Your microphone is the noise meter. Shift to sneak, E to hide, F to throw a chappal.',
+    caption: globalThis.matchMedia?.('(pointer: coarse)').matches
+      ? 'Your microphone is the noise meter. Push the stick gently to sneak, and drag on the right to look around.'
+      : 'Your microphone is the noise meter. Shift to sneak, E to hide, F to throw a chappal.',
     small: 'Find the key. Open the tin. Bring the cake back to the gate before the rooster.',
   },
   {
@@ -106,8 +108,9 @@ export const OUTRO: Scene[] = [
   },
 ];
 
-/** The title screen: the cousin at the gate, off to the left of the options. */
-export function showcaseShot(pos: Vec2): Shot & { mode: 'showcase' } {
+/** The title screen: the cousin at the gate, off to the left of the options, or above them on a phone held upright. */
+export function showcaseShot(pos: Vec2, upright = false): Shot & { mode: 'showcase' } {
+  if (upright) return { eye: w({ x: pos.x, y: pos.y - 3.1 }, 1.1), target: w(pos, -0.85), mode: 'showcase' };
   const eye = w({ x: pos.x + 0.35, y: pos.y - 2.3 }, 1.25);
   const target = w(pos, 0.95);
   return { eye, target: { ...target, x: target.x - 0.95 }, mode: 'showcase' };

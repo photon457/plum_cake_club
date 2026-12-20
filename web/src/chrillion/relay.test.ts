@@ -79,3 +79,29 @@ test('a guest whose connection died is dropped', async () => {
   await send('host', { type: 'snapshot' });
   expect(take('host')).toEqual([{ type: 'left', id: 'b' }]);
 });
+
+test('a host with a key can lose the connection and take the room up again', async () => {
+  const key = 'a-long-enough-secret';
+  await send('host', { type: 'join', name: 'Anu', key });
+  const room = take('host')[0].room as string;
+  for (const g of ['b', 'c']) await send(g, { type: 'join', room, name: g });
+  take('host'); take('b'); take('c');
+  dead.add('host');
+  await relay.leave('host', post);
+  expect(take('b')).toEqual([{ type: 'waiting' }]);
+  await relay.leave('c', post);
+  await send('d', { type: 'join', room, name: 'd' });
+  expect(take('d')[0].type).toBe('refused');
+  await send('thief', { type: 'join', room, name: 'Anu', key: 'another-long-secret' });
+  expect(take('thief')[0].type).toBe('refused');
+  await send('host2', { type: 'join', room, name: 'Anu', key });
+  expect(take('host2')).toEqual([{ type: 'joined', room, id: 'host2' }, { type: 'members', ids: ['b'] }]);
+  await relay.leave('host', post); // the old connection is noticed late
+  await send('b', { type: 'done' });
+  expect(take('host2')).toEqual([{ type: 'done', from: 'b' }]);
+  await send('b', { type: 'close' }); // not a guest's to close
+  await send('host2', { type: 'close' });
+  expect(take('b')).toEqual([{ type: 'closed' }]);
+  await send('host3', { type: 'join', room, name: 'Anu', key });
+  expect(take('host3')[0].type).toBe('refused');
+});

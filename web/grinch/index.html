@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Find the Grinch: one of these snowmen is a costume</title>
-  <meta name="description" content="Everyone gets the same secret Christmas word except one. Give clues, spot the bluffer and pull off a head. For 3 to 12 people round one phone, or up to 8 on their own." />
+  <meta name="description" content="Everyone gets the same secret Christmas word except one. Give clues, spot the bluffer and pull off a head. Play online with 3 to 8 people, or pass one phone round 12." />
   <meta property="og:title" content="Find the Grinch" />
   <meta property="og:description" content="Everyone knows the secret word except one. Which snowman is a costume?" />
   <meta property="og:image" content="/assets/grinch/og-image.jpg" />
@@ -22,7 +22,7 @@
     <div class="hill"></div>
   </div>
   <header class="bar">
-    <a class="bar-name" href="/">Family Games</a>
+    <a class="home" href="/">Home</a>
     <p id="tag" hidden></p>
     <button class="link" id="leave" type="button" hidden>Leave</button>
     <button class="sound" id="sound" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9z" fill="currentColor" /><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" /><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" /></svg></button>
@@ -30,6 +30,10 @@
   <main>
     <div id="words"></div>
     <div id="stage"></div>
+    <section id="chat" aria-label="Chat" hidden>
+      <ol id="log" role="log"></ol>
+      <form id="say"><div class="row"><input id="say-text" aria-label="Message" placeholder="Say something" autocomplete="off" enterkeyhint="send" /><button type="submit" class="outline">Send</button></div></form>
+    </section>
     <div id="acts"></div>
   </main>
   <p id="lost" class="lost" role="status" hidden>The connection dropped. Getting you back in.</p>
@@ -37,7 +41,7 @@
     <h2 id="help-title" tabindex="-1">How it works</h2>
     <ol>
       <li>Everyone peeps into the box. Snowmen find the secret word. The Grinch only finds out what kind of thing it is.</li>
-      <li>Go round the table twice. Each of you gives one short clue. Too plain, and the Grinch works it out. Too odd, and they think it’s you.</li>
+      <li>Go round twice, one short clue each. Online, you type it. Too plain, and the Grinch works it out. Too odd, and they think it’s you.</li>
       <li>Vote, and pull off a head. There’s one try for each Grinch.</li>
       <li>A Grinch you catch gets one last trick: pick the secret word out of eight and steal some points back.</li>
     </ol>
@@ -45,7 +49,7 @@
       <div><dt>The Grinch gets away</dt><dd>3 to the Grinch</dd></div>
       <div><dt>The Grinch is caught</dt><dd>1 to every snowman</dd></div>
       <div><dt>Caught, but names the word</dt><dd>2 to the Grinch</dd></div>
-      <div><dt>You voted for a Grinch on your own phone</dt><dd>1 more to you</dd></div>
+      <div><dt>You voted for a Grinch online</dt><dd>1 more to you</dd></div>
     </dl>
     <form method="dialog"><button>Close</button></form>
   </dialog>

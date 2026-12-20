@@ -152,7 +152,7 @@ export function createGame(seed: number, difficulty: Difficulty = 'normal'): Gam
     pickups: PICKUPS.map((p) => ({ ...p, taken: false })),
     hasKey: false,
     clanks: [],
-    message: "Appachan's plum cake is somewhere in the house, and its key is under his pillow upstairs. L switches your lamp. The main fuse is outside, on the east wall.",
+    message: "Appachan's plum cake is somewhere in the house, and its key is under his pillow upstairs. Your lamp gives you away, so switch it off when you must. The main fuse is outside, on the east wall.",
     messageLeft: 8,
     over: null,
     log: [],
@@ -186,7 +186,7 @@ export function choiceAt(g: Game, c: Cousin): Choice | null {
     if (p.taken) continue;
     add(p.pos, `take ${p.name}`, () => {
       p.taken = true;
-      if (p.kind === 'oil') { c.oil++; g.say('Oil for the creaky doors. Press E beside one.'); }
+      if (p.kind === 'oil') { c.oil++; g.say('Oil for the creaky doors. Use it beside one.'); }
       else if (p.kind === 'bone') { c.bone++; g.say('A chicken bone. Kuttan will love it.'); }
       else {
         g.snacks++;

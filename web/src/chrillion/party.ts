@@ -57,6 +57,12 @@ export class Party {
     this.settle();
   }
 
+  /** The host is back on a new connection: these guests are still here. */
+  resume(ids: string[]) {
+    for (const p of this.state.players.slice(1)) if (!ids.includes(p.id)) this.leave(p.id);
+    this.set({});
+  }
+
   leave(id: string) {
     const at = this.state.players.findIndex((p) => p.id === id);
     if (at < 0) return;

@@ -1,7 +1,7 @@
 // The room relay of shared/chrillion/relay.ts on AWS: DynamoDB remembers who is in which room.
 import { ApiGatewayManagementApiClient, PostToConnectionCommand } from '@aws-sdk/client-apigatewaymanagementapi';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { type Post, type Store, createRelay } from '../../../shared/chrillion/relay';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -10,10 +10,10 @@ const seconds = () => Math.floor(Date.now() / 1000);
 const ttl = () => seconds() + 3 * 3600; // API Gateway closes every connection within two hours
 
 const dynamo: Store = {
-  async open(room, id) {
+  async open(room, id, key) {
     try {
       await db.send(new PutCommand({
-        TableName, Item: { pk: `ROOM#${room}`, sk: 'HOST', id, ttl: ttl() },
+        TableName, Item: { pk: `ROOM#${room}`, sk: 'HOST', id, ...(key && { key }), ttl: ttl() },
         ConditionExpression: 'attribute_not_exists(pk) OR #ttl < :now', ExpressionAttributeNames: { '#ttl': 'ttl' }, ExpressionAttributeValues: { ':now': seconds() },
       }));
     } catch (error) {
@@ -22,6 +22,16 @@ const dynamo: Store = {
     }
     await db.send(new PutCommand({ TableName, Item: { pk: `CONN#${id}`, sk: 'META', room, host: true, ttl: ttl() } }));
     return true;
+  },
+  async pause(_, id) {
+    await db.send(new DeleteCommand({ TableName, Key: { pk: `CONN#${id}`, sk: 'META' } }));
+  },
+  async resume(room, host, id) {
+    await Promise.all([
+      db.send(new PutCommand({ TableName, Item: { pk: `ROOM#${room}`, sk: 'HOST', id, key: host.key, ttl: ttl() } })),
+      db.send(new PutCommand({ TableName, Item: { pk: `CONN#${id}`, sk: 'META', room, host: true, ttl: ttl() } })),
+      db.send(new DeleteCommand({ TableName, Key: { pk: `CONN#${host.id}`, sk: 'META' } })),
+    ]);
   },
   async add(room, id) {
     await Promise.all([
@@ -37,7 +47,7 @@ const dynamo: Store = {
     const { Items = [] } = await db.send(new QueryCommand({
       TableName, KeyConditionExpression: 'pk = :room', ExpressionAttributeValues: { ':room': `ROOM#${room}` }, ConsistentRead: true,
     }));
-    return Items.filter((i) => i.ttl > seconds()).map((i) => ({ id: i.id, host: i.sk === 'HOST' }));
+    return Items.filter((i) => i.ttl > seconds()).map((i) => ({ id: i.id, host: i.sk === 'HOST', key: i.key }));
   },
   async remove(room, members) {
     const keys = members.flatMap((m) => [{ pk: `ROOM#${room}`, sk: m.host ? 'HOST' : `GUEST#${m.id}` }, { pk: `CONN#${m.id}`, sk: 'META' }]);

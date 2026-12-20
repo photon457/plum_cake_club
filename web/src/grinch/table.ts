@@ -1,7 +1,7 @@
 // Own phones: the host's browser runs the game and tells everyone what they may know after each change.
 // The relay sends the host's messages to every guest alike, so each guest's card is scrambled with numbers only that guest and the host have.
 import { MAX_PLAYERS } from '../../../shared/chrillion/protocol';
-import { type Card, type Game, type View, NEW, addPlayer, cardOf, carryOn, count, deal, everyoneVoted, look, maxGrinches, removePlayer, startTalk, startVote, steal, toLobby, viewOf, vote } from './game';
+import { type Card, type Game, type View, NEW, addPlayer, cardOf, carryOn, clue, count, deal, everyoneVoted, look, maxGrinches, nextClue, removePlayer, startTalk, startVote, steal, tells, tidy, toLobby, turnOf, viewOf, vote } from './game';
 
 const CARD = 64, ROUNDS = 12; // bytes on a card, always the same, so its length says nothing; rounds before the numbers repeat
 export const PAD = CARD * ROUNDS * 2; // letters
@@ -20,11 +20,17 @@ export function unseal(sealed: string, pad: string, round: number): Card {
   return { grinch: grinch === '1', word, hint };
 }
 
-export interface StateMessage { type: 'state'; step: number; view: View; cards: Record<string, string> }
+export const CHAT_LENGTH = 140;
+export type HostMessage =
+  | { type: 'state'; step: number; view: View }
+  | { type: 'cards'; round: number; cards: Record<string, string> } // apart from the state, which would grow too long for the relay
+  | { type: 'chat'; id: string; text: string };
 export type GuestMessage =
   | { type: 'hello'; pad: string }
   | { type: 'back'; was: string; pad: string } // after a lost connection: "I was this player", proved with the old pad
   | { type: 'looked'; round: number }
+  | { type: 'clue'; round: number; text: string }
+  | { type: 'chat'; text: string }
   | { type: 'vote'; round: number; suspect: string }
   | { type: 'steal'; round: number; pick: string }
   | { type: 'bye' };
@@ -36,29 +42,34 @@ export class Table {
   private gone = new Map<string, Game['players'][number]>(); // left the lobby, and may come back
   private clock: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private me: string, name: string, private publish: (message: StateMessage) => void) { this.game = addPlayer(NEW, me, name); }
+  constructor(private me: string, name: string, private publish: (message: HostMessage) => void) { this.game = addPlayer({ ...NEW, typed: true }, me, name); }
 
+  private dealtCards = '';
   tell() {
     const cards: Record<string, string> = {};
     for (const p of this.game.players) {
       const card = cardOf(this.game, p.id), pad = this.pads.get(p.id);
       if (card && pad) cards[p.id] = seal(card, pad, this.game.round);
     }
-    this.publish({ type: 'state', step: ++this.step, view: viewOf(this.game, Date.now()), cards });
+    const message: HostMessage = { type: 'cards', round: this.game.round, cards }, now = JSON.stringify(message);
+    if (now !== this.dealtCards && Object.keys(cards).length) this.publish(message);
+    this.dealtCards = now;
+    this.publish({ type: 'state', step: ++this.step, view: viewOf(this.game, Date.now()) });
   }
   private set(next: Game) {
     if (next === this.game) return;
-    const before = this.game.phase;
+    const before = this.game;
     this.game = next;
-    if (next.phase !== before) {
+    if (next.phase !== before.phase || next.ends !== before.ends) {
       clearTimeout(this.clock);
-      if (next.phase === 'talk' && next.ends) this.clock = setTimeout(() => this.vote(), next.ends - Date.now());
+      if (next.ends) this.clock = setTimeout(() => this.timeUp(), next.ends - Date.now());
     }
     this.tell();
   }
   /** Somebody was the last one we were waiting for. */
   private settle(g: Game): Game {
     if (g.phase === 'look') return startTalk(g, Date.now());
+    if (g.phase === 'clue') return g.players.find((p) => p.id === turnOf(g))?.away ? nextClue(g, Date.now()) : g;
     return g.phase === 'vote' && Object.keys(g.votes).length && everyoneVoted(g) ? count(g) : g;
   }
 
@@ -79,8 +90,10 @@ export class Table {
     if (m.type === 'hello' && isPad(m.pad) && !this.pads.has(from)) { this.pads.set(from, m.pad); this.tell(); }
     else if (m.type === 'back') this.back(from, String(m.was), m.pad);
     else if (m.type === 'bye') this.leave(from, true);
+    else if (m.type === 'chat') this.chat(from, String(m.text));
     else if (m.round !== g.round) return; // late, from a round that is over
     else if (m.type === 'looked') this.set(look(g, from, Date.now()));
+    else if (m.type === 'clue') this.clue(from, String(m.text));
     else if (m.type === 'vote') this.ballot(from, String(m.suspect));
     else if (m.type === 'steal' && g.latest.includes(from) && g.culprits.includes(from)) this.set(steal(g, String(m.pick)));
   }
@@ -100,12 +113,27 @@ export class Table {
   }
 
   // What the host presses
-  settings(grinches: number, minutes: number) { this.set({ ...this.game, grinches: Math.max(1, Math.min(grinches, maxGrinches(this.game.players.length))), minutes: Math.max(0, Math.min(10, minutes)) }); }
+  settings(grinches: number, minutes: number, typed = this.game.typed) { this.set({ ...this.game, typed, grinches: Math.max(1, Math.min(grinches, maxGrinches(this.game.players.length))), minutes: Math.max(0, Math.min(10, minutes)) }); }
   start() { this.parting(deal(this.game)); }
   looked() { this.set(look(this.game, this.me, Date.now())); }
   /** Starts the talking even though somebody has not looked. */
   hurry() { const g = this.game; if (g.phase === 'look') this.set(startTalk({ ...g, looked: g.players.filter((p) => p.dealt).map((p) => p.id) }, Date.now())); }
   vote() { this.set(startVote(this.game)); }
+  clue(id: string, text: string) { this.set(clue(this.game, id, text, Date.now())); }
+  /** Nobody has said anything in time, or the host moves things along. */
+  timeUp() { const g = this.game; if (g.phase === 'clue') this.set(clue(g, turnOf(g), '', Date.now())); else this.vote(); }
+  /** Chat goes out as it comes, except a snowman giving the word away in the middle of a round. */
+  chat(id: string, text: string) {
+    const g = this.game, said = tidy(text, CHAT_LENGTH), open = ['lobby', 'talk', 'scores'].includes(g.phase);
+    if (!said || !open || !g.players.some((p) => p.id === id)) return;
+    if (g.phase === 'talk' && !g.culprits.includes(id) && tells(said, g.word)) return;
+    this.publish({ type: 'chat', id, text: said });
+  }
+  /** The host is back on a new connection: these guests are still here. */
+  resume(ids: string[]) {
+    for (const p of this.game.players) if (p.id !== this.me && !p.away && !ids.includes(p.id)) this.leave(p.id);
+    this.tell();
+  }
   count() { this.set(count(this.game)); }
   carryOn() { this.set(carryOn(this.game)); }
   steal(pick: string) { this.set(steal(this.game, pick)); }

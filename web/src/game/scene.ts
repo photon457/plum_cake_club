@@ -1,5 +1,6 @@
 // Camera, lights and everything that moves. A grid position maps to the world with `toWorld`.
 // Night: dim moon and sky, one candle in the cousin's hand, torches on the adults that are awake.
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import '@babylonjs/core/Layers/effectLayerSceneComponent';
@@ -53,9 +54,15 @@ export type Quality = 'low' | 'medium' | 'high';
 export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 'medium', onProgress?: (fraction: number) => void) {
   const low = quality === 'low'; // no candle shadows, no glow, a smaller picture
   const engine = new Engine(canvas, !low);
-  if (low) engine.setHardwareScalingLevel(1.5);
+  const phone = matchMedia('(pointer: coarse)').matches;
+  // Phones pack in pixels, so a little under full sharpness looks the same and runs much faster.
+  let grain = phone ? 1 / Math.min(devicePixelRatio, low ? 1.5 : 2) : low ? 1.5 : 1;
+  engine.setHardwareScalingLevel(grain);
+  // Ten lights need more uniform buffers than many phones have, which would leave everything black.
+  if (phone) engine.disableUniformBuffers = true;
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.025, 0.035, 0.07, 1);
+  if (phone) scene.imageProcessingConfiguration.exposure = 1.45; // phones are played in lit rooms, on dimmer screens
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.022;
   scene.fogColor = new Color3(0.025, 0.035, 0.07);
@@ -63,7 +70,20 @@ export async function createScene(canvas: HTMLCanvasElement, quality: Quality = 
   camera.inputs.clear(); // main.ts drives the view from the mouse
   camera.minZ = 0.05;
   camera.maxZ = 150;
-  camera.fov = 1.05;
+  // Held upright, a phone would see a thin slice of the room, so there the width is fixed instead of the height.
+  const frame = () => {
+    const upright = engine.getRenderWidth() < engine.getRenderHeight();
+    camera.fovMode = upright ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
+    camera.fov = upright ? 0.92 : 1.05;
+  };
+  frame();
+  engine.onResizeObservable.add(frame);
+  // A phone that cannot keep up gets a coarser picture, a step at a time.
+  if (phone) setInterval(() => {
+    if (document.hidden || grain >= 1.5 || engine.getFps() > 27) return;
+    grain = Math.min(1.5, grain * 1.3);
+    engine.setHardwareScalingLevel(grain);
+  }, 4000);
   let reach = 2; // eased, so pulling in and out of corners is smooth
   const kit = createKit(scene);
   const { box, paint } = kit;

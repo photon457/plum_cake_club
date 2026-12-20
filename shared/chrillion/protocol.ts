@@ -5,14 +5,20 @@ export const MAX_PLAYERS = 8;
 export const MAX_MESSAGE = 4096; // characters
 export const ROOM_CODE = /^[A-HJ-NP-Z]{4}$/;
 
-/** The first message. The host leaves `room` out and is given a code. */
-export interface JoinMessage { type: 'join'; room?: string; name: string }
+/**
+ * The first message. The host leaves `room` out and is given a code.
+ * A host who sends a secret `key` may lose the connection: the room waits, and joining with room and key takes it up again.
+ */
+export interface JoinMessage { type: 'join'; room?: string; name: string; key?: string }
+export const HOST_AWAY = 120_000; // ms guests wait for a host to come back
 
 export type RelayMessage =
   | { type: 'joined'; room: string; id: string }
   | { type: 'refused'; reason: string }
   | { type: 'arrived'; id: string; name: string } // to the host
   | { type: 'left'; id: string }                  // to the host
+  | { type: 'members'; ids: string[] }            // to a host who came back: the guests still here
+  | { type: 'waiting' }                           // to the guests: the host lost the connection and may come back
   | { type: 'closed' };                           // to the guests: the host has gone
 
 /** How one question went for one player. */

@@ -37,7 +37,7 @@ input::placeholder { color: #e9c3b1aa; }
 
 /* ---------- top bar */
 .bar { position: relative; z-index: 3; display: flex; align-items: center; gap: 18px; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 clamp(20px, 5vw, 76px); min-height: 60px; white-space: nowrap; }
-.bar-name { font: 1.5rem/1 var(--display); color: var(--cream); text-decoration: none; margin-right: auto; }
+.bar .home { margin-right: auto; }
 #tag { color: var(--blush); }
 .sound { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; background: #2a040866; color: var(--cream); border-radius: 50%; }
 .sound:hover { background: var(--velvet); }
@@ -46,10 +46,15 @@ input::placeholder { color: #e9c3b1aa; }
 .lost { position: fixed; z-index: 5; left: 50%; bottom: 24px; translate: -50%; padding: .6em 1.1em; border-radius: 6px; background: #f4e6ca; color: #43070c; width: max-content; max-width: 92vw; }
 
 /* ---------- words, picture, buttons */
-main { overflow-x: clip; display: grid; grid-template: "words stage" auto "acts stage" 1fr / minmax(300px, 5fr) 7fr; gap: 22px clamp(20px, 4vw, 64px); min-height: calc(100svh - 62px); padding: clamp(16px, 11vh, 110px) clamp(20px, 5vw, 76px) 32px; max-width: 1640px; margin: 0 auto; }
+main { overflow-x: clip; display: grid; grid-template: "words stage" auto "acts stage" auto "chat stage" 1fr / minmax(300px, 5fr) 7fr; gap: 22px clamp(20px, 4vw, 64px); min-height: calc(100svh - 62px); padding: clamp(16px, 11vh, 110px) clamp(20px, 5vw, 76px) 32px; max-width: 1640px; margin: 0 auto; }
 #words { grid-area: words; display: grid; gap: 14px; align-content: start; }
 #stage { grid-area: stage; display: grid; place-items: end center; align-self: center; min-width: 0; }
 #acts { grid-area: acts; display: grid; gap: 16px; align-content: start; justify-items: start; }
+#chat { grid-area: chat; align-self: start; width: 100%; max-width: 440px; }
+#log { display: flex; flex-direction: column; gap: 4px; max-height: 24vh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 10px; overflow-wrap: anywhere; }
+#log:empty { display: none; }
+#log b { color: var(--brass); }
+#chat form { max-width: none; }
 .lead { font-size: 1.35rem; line-height: 1.4; max-width: 34ch; }
 .how { color: var(--blush); }
 .row { display: flex; gap: 10px; }
@@ -59,10 +64,15 @@ form { display: grid; gap: 8px; width: 100%; max-width: 420px; }
 form .link { justify-self: start; }
 .or { color: var(--blush); margin-top: 8px; }
 .doors { display: grid; gap: 12px; }
+.doors button { text-align: left; line-height: 1.15; }
+.doors small { display: block; margin-top: 3px; font-weight: 400; font-size: 1rem; }
 .settings { display: grid; gap: 8px; width: 100%; max-width: 420px; }
 .stepper { display: grid; grid-template-columns: 1fr 46px 5.2em 46px; align-items: center; }
 .stepper button { height: 46px; padding: 0; font-size: 1.5rem; background: #2a040866; color: var(--cream); }
 .stepper output { text-align: center; font-weight: 700; }
+.either { grid-template-columns: 1fr auto auto; gap: 0 2px; }
+.either button { padding: 0 .9em; font-size: 1.1rem; }
+.either button[aria-pressed='true'] { background: var(--cream); color: var(--deep); }
 .empty { color: var(--blush); font-size: 1.35rem; align-self: center; }
 
 /* ---------- a snowman: body, dyed scarf and a head that comes off, all in one frame */
@@ -75,6 +85,10 @@ form .link { justify-self: start; }
 .pick { display: grid; justify-items: center; width: 100%; padding: 0 2px 6px; background: none; color: var(--cream); font-size: 1.15rem; line-height: 1.2; text-align: center; border-radius: 12px; }
 .pick b { max-width: 100%; overflow-wrap: anywhere; margin-top: 4px; text-shadow: 0 1px 6px #2a0408, 0 0 2px #2a0408; }
 .pick small, .scores small { font-weight: 400; font-size: 1rem; color: #ffe2c9; text-shadow: 0 1px 5px #2a0408; }
+.pick q { display: inline-block; margin: 2px 1px 0; padding: .1em .5em .16em; border-radius: 9px; background: #f4e6ca; color: #43070c; font-weight: 700; quotes: none; text-shadow: none; max-width: 100%; overflow-wrap: break-word; }
+.lit .snowman { animation: nod .9s infinite alternate ease-in-out; }
+.lit b { color: var(--brass); }
+@keyframes nod { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg) translateY(-3%); } }
 button.pick:hover { background: #f9ead61c; }
 button.pick .head { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
 button.pick[aria-pressed='true'] .head { transform: translateY(-9%) rotate(-7deg); }
@@ -150,10 +164,11 @@ dialog button:hover { background: var(--deep); }
 
 /* ---------- phones held upright: words, picture, buttons */
 @media (max-width: 760px) {
-  main { grid-template: "words" auto "stage" 1fr "acts" auto / 100%; gap: 14px; min-height: calc(100svh - 60px); padding: 14px 20px max(20px, env(safe-area-inset-bottom)); }
+  main { grid-template: "words" auto "stage" 1fr "chat" auto "acts" auto / 100%; gap: 14px; min-height: calc(100svh - 60px); padding: 14px 20px max(20px, env(safe-area-inset-bottom)); }
   h1.title { font-size: clamp(3.2rem, 17vw, 5rem); }
   .lead { font-size: 1.22rem; }
   #words { gap: 8px; }
+  #chat { max-width: none; }
   #acts, .doors, #acts > button:not(.link) { width: 100%; }
   .settings, form, .options { max-width: none; }
   .crowd { --most: 33.3%; }
@@ -174,6 +189,16 @@ dialog button:hover { background: var(--deep); }
   [data-screen='scores'] #stage { align-items: start; }
   .bar { gap: 14px; }
 }
+@media (max-width: 379px) { .bar { gap: 9px; } .sound { width: 42px; } }
+/* ---------- a phone with its keyboard up: the clues and what you are typing both stay in view */
+@media (max-width: 760px) and (max-height: 560px) {
+  main { gap: 8px; padding-top: 2px; }
+  .clock { font-size: 1.9rem; } h1 { font-size: 1.9rem; } .lead { font-size: 1.05rem; line-height: 1.25; }
+  [data-screen='clue'] .crowd li, [data-screen='talk'] .crowd li { max-width: 74px; }
+  [data-screen='clue'] .pick, [data-screen='talk'] .pick { font-size: .84rem; }
+  .pick q { padding-inline: .35em; }
+  #log { max-height: 20svh; }
+}
 /* ---------- small phones: the buttons matter more than the picture */
 @media (max-width: 760px) and (max-height: 700px) {
   .rascal { width: min(64vw, 31svh); }
@@ -182,9 +207,10 @@ dialog button:hover { background: var(--deep); }
 }
 /* ---------- phones on their side, and other short windows */
 @media (max-height: 520px) and (min-width: 561px) {
-  main { grid-template: "words stage" auto "acts stage" 1fr / 1fr 1fr; min-height: calc(100svh - 56px); padding: 6px max(20px, env(safe-area-inset-left)) 12px; gap: 10px 22px; }
+  main { grid-template: "words stage" auto "acts stage" auto "chat stage" 1fr / 1fr 1fr; min-height: calc(100svh - 56px); padding: 6px max(20px, env(safe-area-inset-left)) 12px; gap: 10px 22px; }
   .bar { min-height: 52px; padding-top: 6px; }
-  h1 { font-size: 2.1rem; } h1.title { font-size: 3.2rem; }
+  h1 { font-size: 2.1rem; } h1.title { font-size: clamp(2.4rem, 6.4vw, 3.2rem); }
+  #stage { align-self: start; position: sticky; top: 10px; }
   .lead { font-size: 1.1rem; line-height: 1.3; }
   .clock { font-size: 2.6rem; }
   .rascal { width: 74svh; margin: 0; } .one { width: 62svh; }
@@ -192,11 +218,11 @@ dialog button:hover { background: var(--deep); }
   .heads { padding-top: 7svh; } .heads li { width: 66svh; }
   .crowd li { width: calc(100% / var(--wide)); max-width: 128px; }
   .doors { grid-auto-flow: row; }
-  .pick { font-size: .84rem; }
+  .pick { font-size: .84rem; } .pick q { padding-inline: .35em; }
   #acts > button:not(.link), .doors button { padding: .6em 1.2em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heads .head, .heads .under, .rascal img { animation: none !important; }
+  .heads .head, .heads .under, .rascal img, .lit .snowman { animation: none !important; }
   .heads.off .head { opacity: 0; }
   .box .lid, .paper, button.pick .head { transition: none; }
 }

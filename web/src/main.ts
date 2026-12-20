@@ -9,6 +9,7 @@ import { createCustomizer, loadLook } from './ui/customize';
 import { INTRO, OUTRO, introAt, showcaseShot } from './ui/intro';
 import { type Appearance, cleanLook } from '../../shared/appearance';
 import { createMinimap } from './ui/minimap';
+import { createTouch, fillScreen } from './ui/touch';
 import { codeFor, readCode } from '../../shared/codes';
 import { MAX_COUSINS, type TalkLine } from '../../shared/protocol';
 import { isElsewhere, sentHere } from './join';
@@ -47,7 +48,7 @@ const canvas = el('game') as HTMLCanvasElement;
 // Graphics quality is chosen on the title screen and kept; changing it reloads, since shadows and glow are built once.
 const qualitySelect = el('quality') as HTMLSelectElement;
 const savedQuality = new URLSearchParams(location.search).get('quality') ?? (new URLSearchParams(location.search).has('low') ? 'low' : localStorage.getItem('appachan.quality'));
-const quality: Quality = savedQuality === 'low' || savedQuality === 'high' ? savedQuality : 'medium';
+const quality: Quality = savedQuality === 'low' || savedQuality === 'high' || savedQuality === 'medium' ? savedQuality : matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
 qualitySelect.value = quality;
 qualitySelect.addEventListener('change', () => { localStorage.setItem('appachan.quality', qualitySelect.value); sessionStorage.setItem('appachan.screen', screen); location.replace(location.pathname + location.search.replace(/[?&](quality|low)(=[^&]*)?/g, '')); });
 const fill = el('loading-fill');
@@ -58,6 +59,8 @@ const looks = new Map<string, Appearance>(); // how the other cousins look, by i
 createCustomizer(el('look'), (next) => { myLook = next; state.me.look = next; shareLook(); });
 const drawMap = createMinimap(el('map') as HTMLCanvasElement);
 
+let sfx: Sfx | null = null;
+const excuseInput = el('excuse-text') as HTMLInputElement;
 const keys = new Set<string>();
 const pressed = new Set<string>(); // keys that act once per press
 // Where the camera looks. It starts facing the house, north of the gate.
@@ -70,6 +73,7 @@ function turn(dx: number, dy: number) {
 
 /** Hides the cursor so the mouse turns the camera. Browsers only allow this after a click. */
 function captureMouse() {
+  if (document.body.classList.contains('touch')) return; // thumbs turn the camera instead
   try {
     void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
   } catch {
@@ -77,17 +81,21 @@ function captureMouse() {
   }
 }
 canvas.addEventListener('click', () => { if (playing && !asking) captureMouse(); });
+/** What a key does the moment it goes down, or a button on a touch screen. */
+function press(code: string) {
+  pressed.add(code);
+  if (code === 'KeyV') look.distance = look.distance > 2.8 ? 2 : 4;
+  if (code === 'KeyM') sfx?.toggleMute();
+}
+const touch = createTouch(canvas, turn, keys, press, () => { excuseInput.placeholder = 'Type, or pick one'; });
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement === canvas || (e.buttons === 1 && e.target === canvas)) turn(e.movementX, e.movementY);
 });
 addEventListener('wheel', (e) => { look.distance = Math.max(1.4, Math.min(4.5, look.distance + Math.sign(e.deltaY) * 0.3)); }, { passive: true });
-let sfx: Sfx | null = null;
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return; // typing an excuse or a name
   keys.add(e.code);
-  if (!e.repeat) pressed.add(e.code);
-  if (e.code === 'KeyV' && !e.repeat) look.distance = look.distance > 2.8 ? 2 : 4;
-  if (e.code === 'KeyM' && !e.repeat) sfx?.toggleMute();
+  if (!e.repeat) press(e.code);
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -173,7 +181,6 @@ function ambience(dt: number, moving: boolean, sneaking: boolean) {
 }
 
 // ----- Caught: Ammachi asks what you are doing here -----
-const excuseInput = el('excuse-text') as HTMLInputElement;
 type Recording = ReturnType<Mic['record']>;
 let answered: Game | null = null; // the night you already explained yourself in; there is one excuse each
 let asking: { game: Game; left: number; sent: boolean; recording: Recording | null; history: TalkLine[] } | null = null;
@@ -206,7 +213,7 @@ function listen(mine: NonNullable<typeof asking>) {
   el('excuse-hint').textContent = recording
     ? 'Talk to her now; stop and she answers. Your voice is sent to the game server to be understood, and is not stored.'
     : 'Type what you say and press Enter, or pick one.';
-  excuseInput.focus();
+  if (!document.body.classList.contains('touch')) excuseInput.focus(); // a phone's keyboard would cover the answers
   // Goes by itself once the player stops talking, unless they chose to type.
   void recording?.clip.then((clip) => {
     if (clip && asking === mine && mine.recording === recording && !excuseInput.value.trim()) void sendExcuse();
@@ -567,15 +574,15 @@ el('invite').addEventListener('click', () => {
 function readControls(): Input {
   const { dx, dy } = steer(
     look.yaw,
-    axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
-    axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
+    axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + touch.stick.forward,
+    axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + touch.stick.strafe,
   );
   let voice = mic?.level() ?? 0;
   // Do not let the game's own speakers wake the house.
   if (sfx?.speaking() && voice < 0.6) voice = 0;
   return {
     dx, dy,
-    sneak: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+    sneak: keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.stick.sneak,
     interact: pressed.has('KeyE'),
     throw: pressed.has('KeyF'),
     toggleLamp: pressed.has('KeyL'),
@@ -604,6 +611,7 @@ const ADULT_TEXT = { sleep: 'asleep', stir: 'stirring…', search: 'searching', 
 function meter(id: string, value: number, text: string) {
   el(`wake-${id}`).style.width = `${value * 100}%`;
   el(`state-${id}`).textContent = text;
+  el(`row-${id}`).classList.toggle('calm', value < 0.02 && text === 'asleep');
 }
 
 function drawHud() {
@@ -614,7 +622,9 @@ function drawHud() {
     if (adult) meter(id, adult.wake, ADULT_TEXT[adult.state]);
   }
   meter('kuttan', state.dog.wake, state.dog.barking > 0 ? 'BARKING!' : state.dog.wake > 0.35 ? 'ears up' : 'asleep');
-  el('smell').style.width = `${smell(state, watched()) * 100}%`;
+  const cake = smell(state, watched());
+  el('smell').style.width = `${cake * 100}%`;
+  el('smell').closest('.meter')!.classList.toggle('calm', cake < 0.02);
 
   // Midnight to 5 am, squeezed into one round.
   const minutes = Math.floor((state.time / CONFIG.round.seconds) * 300);
@@ -635,6 +645,7 @@ function drawHud() {
 
   const choice = choiceAt(state, me);
   el('prompt').textContent = choice ? `E: ${choice.label}` : '';
+  touch.use(choice?.label ?? '', me.chappals);
   const left = Math.ceil(CONFIG.breath.seconds - me.breath);
   el('toast').textContent = me.holding ? (me.snoring > 0 ? 'Keep snoring…' : left > 0 ? `Hold your breath… ${left} (or snore softly)` : 'Hold your breath…') : state.messageLeft > 0 ? state.message : '';
 }
@@ -652,6 +663,12 @@ function showEnd(game: Game) {
   void showDiary(game);
 }
 el('again').addEventListener('click', () => start());
+let sure: ReturnType<typeof setTimeout> | undefined;
+el('touch-leave').addEventListener('click', () => {
+  if (sure) { location.assign(location.pathname); return; }
+  el('touch-leave').textContent = 'Leave the night?';
+  sure = setTimeout(() => { sure = undefined; el('touch-leave').textContent = 'Leave'; }, 3000);
+});
 el('menu').addEventListener('click', () => {
   state = newGame(); // the cousin back at the gate; a guest gets the real next night from the host
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -755,6 +772,7 @@ function tickFilm(dt: number) {
 
 /** Starts a night. In a room only the host does this, and everyone sees the story first. */
 function start(afterIntro = false) {
+  fillScreen();
   // The story plays once for someone alone, and every night in a room: the host tells everyone to watch.
   if (!afterIntro && !mirror && (room || !introSeen)) {
     if (room) room.send(JSON.stringify({ type: 'intro' }));
@@ -815,10 +833,10 @@ async function useMicrophone(say: (line: string) => void) {
       mic = await startMic();
     } catch (error) {
       console.warn('Microphone unavailable', error);
-      return say('No microphone, so hold N to make noise instead.');
+      return say(`No microphone, so hold ${document.body.classList.contains('touch') ? 'the Noise button' : 'N'} to make noise instead.`);
     }
   }
-  say('Your microphone is on and will be your noise meter. Only a spoken excuse, if you are caught, may leave this laptop to be judged.');
+  say('Your microphone is on and will be your noise meter. Only a spoken excuse, if you are caught, may leave this device to be judged.');
 }
 el('useMic').addEventListener('click', async () => {
   sound();
@@ -880,9 +898,10 @@ view.engine.runRenderLoop(() => {
   if (playing) update(dt);
   else if (!film && !state.over && !el('overlay').hidden) {
     state.me.facing += dt * 0.5; // the title screen turns the cousin slowly in the candle light
-    shot = showcaseShot(state.me.pos);
+    shot = showcaseShot(state.me.pos, innerWidth <= 760 && innerHeight > innerWidth);
   }
   draw(dt, shot);
+  touch.show(playing && !asking && !state.me.out);
   el('mouse-hint').hidden = !playing || !!asking || document.pointerLockElement === canvas;
 });
 

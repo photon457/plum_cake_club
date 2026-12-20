@@ -151,8 +151,16 @@ A word game at `/grinch/`, in `web/src/grinch`. Everyone sees the same secret wo
 
 - **The rules** are plain functions in `game.ts`, with every word in `words.ts`. The screens draw a `View`, which never holds the word or who the Grinches are until the round is over.
 - **One phone** (3 to 12 people) needs no server. The game is saved in `localStorage` after every step, and a damaged save is thrown away.
-- **Own phones** (3 to 8 people) uses the Chrillion relay as it is, so there is nothing more to deploy. The host's browser runs the game (`table.ts`).
+- **Online** (3 to 8 people) uses the Chrillion relay. The host's browser runs the game (`table.ts`). Clues are typed one at a time, twice round, 45 seconds each; then there is a chat and a secret vote. People on a call can switch the clues to "Out loud". A snowman cannot type the secret word as a clue, or in the chat before the scores.
 - **Secrets on a shared relay.** The relay sends the host's messages to every guest alike. Each guest therefore gives the host a long random number when joining, and their card is scrambled with a fresh part of it each round. The numbers are used again after 12 rounds. The host's own browser knows everything, as in the other games.
-- **Coming back.** A phone that lost its connection proves who it was with the same number and gets its seat, card and points back. If the host leaves, the room closes.
-- **Points:** 3 for a Grinch who gets away, 2 for a caught Grinch who names the word, 1 to each snowman per caught Grinch, and 1 more for voting for a Grinch on your own phone.
+- **Coming back.** A phone that lost its connection proves who it was with the same number and gets its seat, card and points back. A host may come back too, see below.
+- **Points:** 3 for a Grinch who gets away, 2 for a caught Grinch who names the word, 1 to each snowman per caught Grinch, and 1 more for voting for a Grinch online.
 - **Art:** `web/tools/felt_scenes.py`, then `node tools/convert-grinch.mjs`.
+
+### When the host's phone sleeps
+The host's browser runs Chrillion and Find the Grinch, and phones drop the connection as soon as you switch to another app, for example to send the room code. So the host gives the Chrillion relay a secret key when opening a room. If the connection drops, the relay keeps the room and tells the guests `waiting`; the host's page joins again with the room and the key, and carries on. Guests wait two minutes. Closing the room on purpose sends `close`. A relay deployed before this ignores the key and closes the room at once, as it always did, so **deploy `chrillion/infra` again** to switch it on. Don't Wake Appachan has its own relay without this.
+
+## 15. Phones
+Every page works from 320 px wide, upright and sideways, and links are at least 44 px tall under a finger.
+
+Don't Wake Appachan has thumb controls in `web/src/ui/touch.ts`: the stick appears under the left thumb (a gentle push sneaks, a full push walks and makes noise), dragging on the right looks around, and buttons use, throw, switch the lamp and make noise. They appear on touch screens, or the first time a finger touches the page. On a phone the graphics start on Low, the picture gets coarser if it drops under 27 frames a second, and uniform buffers are off, because ten lights need more of them than many phones have.

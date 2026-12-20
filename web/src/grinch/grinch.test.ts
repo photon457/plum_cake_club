@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { memoryRelay } from '../../../shared/chrillion/relay';
 import { MAX_MESSAGE } from '../../../shared/chrillion/protocol';
-import { type Game, MAX_TABLE, NEW, OPTIONS, SCARVES, accuse, addPlayer, cardOf, carryOn, count, deal, load, look, maxGrinches, nameProblem, removePlayer, save, startVote, steal, viewOf, vote } from './game';
-import { type StateMessage, Table, newPad, seal, unseal } from './table';
+import { type Game, MAX_TABLE, NEW, OPTIONS, SCARVES, accuse, addPlayer, cardOf, carryOn, clue, count, deal, load, look, maxGrinches, nameProblem, removePlayer, save, startVote, steal, tells, turnOf, viewOf, vote } from './game';
+import { type HostMessage, Table, newPad, seal, unseal } from './table';
 import { WORDS } from './words';
 
 const table = (n: number, grinches = 1): Game => { let g: Game = { ...NEW, grinches }; for (let i = 0; i < n; i++) g = addPlayer(g, `p${i}`, `P${i}`); return g; };
@@ -99,11 +99,13 @@ it('seals cards that only their owner can read, all the same length', () => {
 
 /** Real messages through the real relay: a host and some guests. */
 async function room(names: string[]) {
-  const relay = memoryRelay(), pads = new Map<string, string>(), heard = new Map<string, StateMessage>();
+  const relay = memoryRelay(), pads = new Map<string, string>(), heard = new Map<string, Extract<HostMessage, { type: 'state' }>>(), cards = new Map<string, Record<string, string>>(), chat: string[] = [];
   let host: Table, biggest = 0;
   const post = async (to: string, data: string) => {
     const m = JSON.parse(data);
     if (m.type === 'state') heard.set(to, m);
+    if (m.type === 'cards') cards.set(to, m.cards);
+    if (m.type === 'chat' && m.id) chat.push(`${to}<${m.id}:${m.text}`);
     if (to === names[0] && m.type === 'arrived') host.arrive(m.id, m.name);
     else if (to === names[0] && m.type === 'left') host.leave(m.id);
     else if (to === names[0] && m.from) host.receive(m.from, m);
@@ -117,16 +119,16 @@ async function room(names: string[]) {
   const flush = async () => { while (queue.length) await queue.shift(); };
   const join = async (name: string) => { pads.set(name, newPad()); await send(name, { type: 'join', room: code, name }); await send(name, { type: 'hello', pad: pads.get(name) }); };
   for (const name of names.slice(1)) await join(name);
-  return { host, relay, post, send, flush, pads, heard, code, join, size: () => biggest };
+  return { host, relay, post, send, flush, pads, heard, cards, chat, code, join, size: () => biggest };
 }
 const LONG = Array.from({ length: 8 }, (_, i) => `connection-${i}-ab=`);
 
 it('own phones: a whole round with eight, small enough for the relay', async () => {
   const t = await room(LONG);
-  t.host.settings(2, 3); t.host.start(); await t.flush();
+  t.host.settings(2, 3, false); t.host.start(); await t.flush();
   const { culprits, word, round } = t.host.game;
   for (const id of LONG.slice(1)) {
-    const s = t.heard.get(id)!, card = unseal(s.cards[id], t.pads.get(id)!, round);
+    const card = unseal(t.cards.get(id)![id], t.pads.get(id)!, round);
     expect(card.grinch).toBe(culprits.includes(id));
     expect(card.word).toBe(card.grinch ? '' : word);
     await t.send(id, { type: 'looked', round });
@@ -144,7 +146,7 @@ it('own phones: a whole round with eight, small enough for the relay', async () 
 });
 it('own phones: a lost phone does not hold up the table, and comes back to its own card', async () => {
   const t = await room(['Anu', 'Ben', 'Cia', 'Dev']);
-  t.host.start(); await t.flush();
+  t.host.settings(1, 3, false); t.host.start(); await t.flush();
   const round = t.host.game.round, was = cardOf(t.host.game, 'Ben');
   t.host.looked(); for (const id of ['Cia', 'Dev']) await t.send(id, { type: 'looked', round });
   expect(t.host.game.phase).toBe('look');
@@ -156,12 +158,12 @@ it('own phones: a lost phone does not hold up the table, and comes back to its o
   await t.send('Ben2', { type: 'join', room: t.code, name: 'Ben' });
   await t.send('Ben2', { type: 'back', was: 'Ben', pad: t.pads.get('Ben') });
   expect(t.host.game.players.map((p) => [p.id, p.name, p.away])).toEqual([['Anu', 'Anu', false], ['Ben2', 'Ben', false], ['Cia', 'Cia', false], ['Dev', 'Dev', false]]);
-  expect(unseal(t.heard.get('Ben2')!.cards.Ben2, t.pads.get('Ben')!, round)).toEqual(was);
+  expect(unseal(t.cards.get('Ben2')!.Ben2, t.pads.get('Ben')!, round)).toEqual(was);
   t.host.stop();
 });
 it('own phones: guests cannot vote twice, vote late, or steal for someone else', async () => {
   const t = await room(['Anu', 'Ben', 'Cia', 'Dev']);
-  t.host.start(); t.host.hurry(); t.host.vote(); await t.flush();
+  t.host.settings(1, 3, false); t.host.start(); t.host.hurry(); t.host.vote(); await t.flush();
   t.host.game = { ...t.host.game, culprits: ['Cia'] };
   const round = t.host.game.round;
   await t.send('Ben', { type: 'vote', round: round - 1, suspect: 'Anu' });
@@ -177,4 +179,43 @@ it('own phones: guests cannot vote twice, vote late, or steal for someone else',
   await t.join('Late');
   expect(t.host.game.players.find((p) => p.id === 'Late')!.dealt).toBe(false);
   t.host.stop();
+});
+
+it('knows when a clue gives the word away', () => {
+  for (const [text, word] of [['an ELF!', 'An elf'], ['elves elfs', 'An elf'], ['snow globe', 'Snow globe'], ['snowglobe', 'Snow globe'], ['my Grandmothers house', 'Grandmother’s house']]) expect(tells(text, word), text).toBe(true);
+  for (const [text, word] of [['myself', 'An elf'], ['globe', 'Snow globe'], ['anything', '']]) expect(tells(text, word), text).toBe(false);
+});
+it('online: clues go round twice in turn, then the chat and the vote', async () => {
+  const t = await room(LONG);
+  t.host.start(); t.host.hurry(); await t.flush();
+  const { round, first, word, culprits } = t.host.game;
+  expect(t.host.game.phase).toBe('clue');
+  expect(turnOf(t.host.game)).toBe(first);
+  const snowman = LONG.slice(1).find((id) => !culprits.includes(id) && id !== first)!;
+  await t.send(snowman, { type: 'clue', round, text: 'out of turn' });
+  expect(t.host.game.clues).toEqual([]);
+  for (let i = 0; i < 16; i++) {
+    const id = turnOf(t.host.game), say = (text: string) => (id === LONG[0] ? t.host.clue(id, text) : t.send(id, { type: 'clue', round, text }));
+    if (!culprits.includes(id)) { await say(`the ${word}`); expect(t.host.game.clues).toHaveLength(i); }
+    if (i === 3) t.host.timeUp(); else await say('  twenty four letters long and more ');
+    await t.flush();
+  }
+  expect(t.host.game.phase).toBe('talk');
+  expect(t.host.game.clues[3].text).toBe('');
+  expect(t.host.game.clues[4].text).toBe('twenty four letters long');
+  await t.send(snowman, { type: 'chat', text: `it is ${word}` });
+  await t.send(snowman, { type: 'chat', text: 'hmm' });
+  expect(new Set(t.chat.map((c) => c.split(':').pop()))).toEqual(new Set(['hmm']));
+  t.host.vote(); for (const id of LONG.slice(1)) await t.send(id, { type: 'vote', round, suspect: LONG[0] });
+  expect(t.size()).toBeLessThan(MAX_MESSAGE);
+  expect(t.heard.get(LONG[1])!.view.phase).toBe('vote');
+  t.host.stop();
+});
+it('online: somebody who drops out is passed over', () => {
+  let g: Game = { ...deal({ ...table(4), typed: true }), first: 'p0' };
+  g = { ...g, players: g.players.map((p) => (p.id === 'p1' ? { ...p, away: true } : p)) };
+  for (const id of ['p0', 'p2', 'p3']) g = look(g, id, 0);
+  g = clue(g, 'p0', 'one', 0);
+  expect(turnOf(g)).toBe('p2');
+  expect(g.clues[1]).toEqual({ id: 'p1', text: '' });
 });

@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Don't Wake Appachan</title>
   <meta name="theme-color" content="#4d060b" />
   <link rel="icon" href="/assets/landing/moon.webp" type="image/webp" />
@@ -27,17 +27,28 @@
     <div class="meter"><span>Smell of plum cake</span><i><b id="smell"></b></i></div>
     <p id="cousins"></p>
     <p id="items"></p>
-    <p>Mouse look · WASD move · Shift sneak · E use / hide / take · F throw chappal (<span id="chappals"></span>)<br />L lamp on/off · V /
+    <p class="keys">Mouse look · WASD move · Shift sneak · E use / hide / take · F throw chappal (<span id="chappals"></span>)<br />L lamp on/off · V /
       wheel zoom · Q R turn · M mute · N noise · Esc frees mouse<br />Hiding with someone close: stay silent, or snore softly (a steady hum) to send them back to bed.</p>
   </div>
   <canvas id="map"></canvas>
   <div id="mouse-hint" hidden>Click to look around with the mouse</div>
+  <div id="touch" hidden>
+    <div id="stick" aria-hidden="true"><i></i></div>
+    <div class="top"><button type="button" data-key="KeyM" aria-label="Sound on or off">Sound</button><button type="button" id="touch-leave">Leave</button></div>
+    <div class="thumbs">
+      <button type="button" id="touch-use" data-key="KeyE" hidden></button>
+      <button type="button" id="touch-throw" data-key="KeyF">Throw</button>
+      <button type="button" data-key="KeyL">Lamp</button>
+      <button type="button" data-key="KeyN" data-hold>Noise</button>
+    </div>
+  </div>
   <div id="bottom">
     <div id="subtitle"></div>
     <div id="toast"></div>
     <div id="prompt"></div>
   </div>
   <div id="overlay">
+    <a class="home" href="/">Home</a>
     <h1 id="title">Don't Wake Appachan</h1>
     <div id="loading"><div id="loading-bar"><b id="loading-fill"></b></div><span id="loading-text">Lighting the lamps…</span></div>
 
@@ -45,7 +56,7 @@
       <p>It is Christmas Eve at Appachan's old tharavadu. Creep in, take the key from under his pillow, find the plum
         cake, and get it back to the gate before the rooster crows.</p>
       <button class="mode" data-go="solo">Single player<small>You against the whole house</small></button>
-      <button class="mode" data-go="multi" id="go-multi">Multiplayer<small>Up to four cousins, each on their own laptop</small></button>
+      <button class="mode" data-go="multi" id="go-multi">Multiplayer<small>Up to four cousins, each on their own phone or laptop</small></button>
       <button class="quiet" data-go="look">Change your character</button>
     </section>
 
@@ -56,7 +67,7 @@
       <button id="useMic">Play with microphone</button>
       <button id="useKeys" class="quiet">Play without microphone</button>
       <p class="small">Your microphone is your noise meter, so headphones are best. Only a spoken excuse, if you are
-        caught, may leave this laptop to be judged.</p>
+        caught, may leave this device to be judged.</p>
       <div class="links"><button class="link" data-go="home">Back</button><button class="link" data-go="look">Change your character</button></div>
     </section>
 
@@ -117,7 +128,7 @@
       </label>
       <label id="graphics-row">Graphics
         <select id="quality">
-          <option value="low">Low: older laptops</option>
+          <option value="low">Low: phones and older laptops</option>
           <option value="medium" selected>Medium</option>
           <option value="high">High: sharper candle shadows</option>
         </select>

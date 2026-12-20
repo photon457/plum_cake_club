@@ -69,7 +69,7 @@ npm --prefix chrillion/infra run deploy
 
 The stack keeps its first name, `KrisKrill`, so it updates the live one and its addresses in `web/.env.production` stay the same. The key is a SecureString in Parameter Store, in `ap-southeast-2`, named `/family-games/openrouter-key`, shared with Resolution Roulette. Add it in the AWS console under Systems Manager, Parameter Store.
 
-Until this version is deployed, the live server still judges with Bedrock, gives no remarks, and lets in four players, not eight.
+Until this version is deployed, the live server still judges with Bedrock, gives no remarks, and lets in four players, not eight, and closes a room as soon as its host loses the connection.
 
 ## More questions
 

@@ -46,6 +46,7 @@ canvas#map { position: fixed; top: 12px; right: 12px; box-sizing: content-box; w
   padding: 96px var(--edge) 32px calc(100vw - var(--edge) - 470px);
   background: var(--garland), linear-gradient(90deg, transparent 30%, #4d060bd9 52%, #4d060bf7 62%);
 }
+#overlay > .home { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
 #overlay h1 { font-size: clamp(2.4rem, 4.4vw, 3.5rem); }
 #overlay h2 { font-size: 1.75rem; }
 #overlay section { display: flex; flex-direction: column; gap: 14px; }
@@ -132,6 +133,64 @@ canvas#map { position: fixed; top: 12px; right: 12px; box-sizing: content-box; w
   #players li { padding-block: 6px 7px; font-size: 1.1rem; }
   #look { gap: 8px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) {
   #overlay { padding-inline: 20px; background: var(--garland), linear-gradient(#4d060b99, #4d060bf2 45%); }
+}
+
+/* ---------- playing with thumbs */
+#touch button { padding: 0; min-width: 0; background: #3a0408b3; color: var(--cream); box-shadow: inset 0 0 0 2px #f9ead680; font-size: 1rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#touch button:active { background: var(--cream); color: var(--deep); }
+#stick { position: fixed; left: calc(84px + env(safe-area-inset-left)); top: calc(100% - 96px - env(safe-area-inset-bottom)); width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; border: 2px solid #f9ead680; background: #3a040859; opacity: .75; pointer-events: none; }
+/* inside the dashed ring you sneak */
+#stick::before { content: ''; position: absolute; inset: 27px; border-radius: 50%; border: 2px dashed #f9ead673; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: var(--cream); }
+#stick.held { opacity: 1; }
+#stick.loud i { background: #ff9d80; }
+#touch .top { position: fixed; right: calc(12px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); display: flex; gap: 6px; }
+#touch .top button { height: 38px; padding: 0 12px; font-size: .95rem; }
+#touch .thumbs { position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 74px); gap: 8px; }
+#touch .thumbs button { height: 58px; border-radius: 29px; line-height: 1.1; }
+#touch #touch-use { grid-column: 1 / -1; height: 62px; padding: 0 16px; border-radius: 31px; background: var(--cream); color: var(--deep); font-size: 1.12rem; }
+.touch #mouse-hint, .touch #prompt, .touch .keys { display: none !important; }
+.touch #hud { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 186px; padding: 8px 10px; font-size: 13px; line-height: 1.15; }
+.touch #hud p { font-size: 12.5px; margin-top: 5px; }
+.touch #hud p.top { font-size: 13px; margin-bottom: 7px; }
+.touch #clock { font-size: 1.15rem; }
+.touch .meter { margin-bottom: 4px; }
+.touch .meter.calm { display: none; } /* a small screen shows only who is stirring */
+.touch .meter i { height: 5px; margin-top: 2px; }
+.touch canvas#map { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 132px; height: 88px; }
+.touch #bottom { bottom: calc(182px + env(safe-area-inset-bottom)); }
+.touch :is(#subtitle, #toast) { font-size: 17px; }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .touch #bottom { bottom: 14px; left: 190px; right: 275px; padding: 0; }
+  .touch :is(#subtitle, #toast) { font-size: 15px; line-height: 1.2; }
+  .touch #hud { width: auto; max-width: 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  .touch #hud > p { grid-column: 1 / -1; margin: 0; }
+}
+
+/* ---------- small screens: menus, films and the excuse */
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) {
+  #overlay { padding-top: max(72px, 34svh); padding-bottom: max(20px, env(safe-area-inset-bottom)); justify-content: flex-start; background: var(--garland), linear-gradient(#4d060b00 8svh, #4d060bd9 34svh, #4d060bf7 46svh); }
+  #overlay:has([data-screen='look']:not([hidden])) { background: var(--garland), linear-gradient(#4d060b00 26svh, #4d060bf7 38svh); }
+  #overlay:has([data-screen='lobby']:not([hidden]), [data-screen='multi']:not([hidden])) { padding-top: 76px; background: var(--garland), linear-gradient(#4d060bb3, #4d060bf2 30%); }
+  #overlay.end { padding-top: 76px; }
+  #film-text { padding: 0 20px; bottom: 15vh; }
+  #film-diary { left: 16px; right: 16px; top: 13vh; width: auto; max-height: 66vh; padding: 18px 20px; overflow-y: auto; pointer-events: auto; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #overlay { --edge: max(20px, env(safe-area-inset-right)); --garland: url('/assets/landing/garland.webp') 50% -22px / auto 56px repeat-x local; padding: 40px var(--edge) 14px 46vw; gap: 10px; }
+  #overlay h1 { font-size: 2rem; } #overlay h2 { font-size: 1.4rem; }
+  #overlay section { gap: 9px; }
+  #overlay section > p { font-size: 1rem; line-height: 1.25; }
+  .mode { padding: .6em 1em .65em; font-size: 1.2rem; } .mode small { margin-top: 2px; }
+  #diary { max-height: none; }
+  #film-diary { width: 50vw; max-height: 72vh; padding: 14px 20px; overflow-y: auto; pointer-events: auto; }
+  #film-diary-text { font-size: 1.05rem; line-height: 1.3; }
+}
+#excuse { max-height: calc(100dvh - 16px); overflow-y: auto; }
+@media (max-width: 760px), (max-height: 520px) {
+  #excuse { margin-bottom: max(8px, env(safe-area-inset-bottom)); padding: 14px 16px; }
+  #excuse h2 { font-size: 1.5rem; }
+  #excuse-answers > input { width: min(360px, 62%); }
 }

@@ -1,5 +1,5 @@
 // Chrillion: the screens, the clock and the climb. The rules of a party are in party.ts, the scenery in climb.ts.
-import type { BackMessage, DoneMessage, PartyState, Player, Result } from '../../../shared/chrillion/protocol';
+import { type BackMessage, type DoneMessage, HOST_AWAY, type PartyState, type Player, type Result } from '../../../shared/chrillion/protocol';
 import { METRES_PER_POINT, QUESTIONS, ROUNDS, type Question, type Verdict, climbNumber, daily, pick } from '../../../shared/chrillion/questions';
 import { RANKS, gain, rankOf, shareForPoints } from '../../../shared/chrillion/ranks';
 import { type Climber, WOOL, artReady, drawClimb, placeAt } from './climb';
@@ -371,10 +371,12 @@ function onMessage(m: Incoming) {
   if (party) {
     if (m.type === 'arrived') party.arrive(String(m.id), String(m.name));
     else if (m.type === 'left') party.leave(String(m.id));
+    else if (m.type === 'members' && !m.from && Array.isArray(m.ids)) party.resume(m.ids.map(String));
     else if (m.type === 'done' && m.from) party.answer(m.from, m.game, m.round, m.verdict, m.lantern);
     else if (m.type === 'back' && m.from) party.back(m.from, m.was);
     else if (m.type === 'ring' && m.from && (hops.get(m.from) ?? 0) < 0.3) { hop(m.from); room!.send({ type: 'ring', id: m.from }); }
-  } else if (m.type === 'state' && Array.isArray(m.players)) onState(m as unknown as PartyState);
+  } else if (m.type === 'waiting') hostGone(true);
+  else if (m.type === 'state' && Array.isArray(m.players)) { hostGone(false); onState(m as unknown as PartyState); }
   else if (m.type === 'ring' && m.id !== room?.id) hop(String(m.id));
   else if (m.type === 'closed') leave('The host left, so the room has closed.');
 }
@@ -393,8 +395,7 @@ async function enter() {
     asked = '';
     try { localStorage.setItem('chrillion-name', myName); } catch { /* private window */ }
     if (room.host) {
-      const { send: tell } = room;
-      party = new Party(room.id, myName, (next) => { tell(next); onState(next); });
+      party = new Party(room.id, myName, (next) => { room?.send(next); onState(next); });
       onState(party.state);
     }
   } catch (error) {
@@ -403,17 +404,28 @@ async function enter() {
   button.disabled = false;
 }
 
-/** A guest's connection broke: go back in and ask for the old place. The host's room dies with its connection. */
+/** The host's phone went to sleep: give it two minutes. */
+let waiting: ReturnType<typeof setTimeout> | undefined;
+function hostGone(on: boolean) {
+  clearTimeout(waiting);
+  $('lost').textContent = on ? `${hostName()} lost the connection. Waiting for them to come back.` : 'The connection dropped. Getting you back in.';
+  $('lost').hidden = !on;
+  if (on) waiting = setTimeout(() => leave('The host didn’t come back, so the room has closed.'), HOST_AWAY);
+}
+
+/** The connection broke: go back in and ask for the old place. A host's room waits for them. */
 async function dropped() {
   const old = room;
-  if (!old || old.host) return leave('The connection to the room was lost.');
+  if (!old) return leave('The connection to the room was lost.');
+  hostGone(false);
   $('lost').hidden = false;
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const again = await openRoom(myName, old.code, onMessage, dropped);
+      const again = await openRoom(myName, old.code, onMessage, dropped, 'chrillion', old.key);
       if (room !== old) { again.close(); return; } // they left meanwhile
       room = again;
-      room.send({ type: 'back', was: old.id } satisfies BackMessage);
+      if (again.host) room.id = old.id; // the climb still knows the host by the first one
+      else room.send({ type: 'back', was: old.id } satisfies BackMessage);
       $('lost').hidden = true;
       return;
     } catch { await new Promise((wait) => setTimeout(wait, 1500)); }
@@ -428,7 +440,7 @@ function leave(why = '') {
   was?.close();
   party?.stop();
   party = state = null;
-  $('lost').hidden = true;
+  hostGone(false);
   home(why);
 }
 

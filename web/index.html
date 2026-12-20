@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Family Games: Christmas games for the whole family</title>
-  <meta name="description" content="Christmas games your whole family can play together in the browser, wherever everyone is tonight. Play Don't Wake Appachan, Resolution Roulette, Chrillion and Find the Grinch, or run a Secret Santa with Christmas Friend." />
-  <meta property="og:title" content="Family Games" />
-  <meta property="og:description" content="Christmas games your whole family can play together, wherever everyone is tonight." />
+  <title>Plum Cake Club: Christmas games for cousins, family and friends</title>
+  <meta name="description" content="Christmas games for cousins, family and friends to play together in the browser, wherever everyone is tonight. Play Don't Wake Appachan, Resolution Roulette, Chrillion and Find the Grinch, or run a Secret Santa with Christmas Friend." />
+  <meta property="og:title" content="Plum Cake Club" />
+  <meta property="og:description" content="Christmas games for cousins, family and friends to play together, wherever everyone is tonight." />
   <meta property="og:image" content="/assets/landing/og-image.jpg" />
   <meta name="theme-color" content="#4d060b" />
   <link rel="icon" href="/assets/landing/moon.webp" type="image/webp" />
@@ -19,7 +19,7 @@
   <a class="skip" href="#games">Skip to the games</a>
 
   <header class="nav">
-    <a class="nav-name" href="/">Family Games</a>
+    <a class="nav-name" href="/">Plum Cake Club</a>
     <nav aria-label="Main">
       <a href="#games">Games</a>
       <a href="#how">How to play</a>
@@ -40,11 +40,16 @@
       </div>
       <div class="hero-text">
         <h1 id="hello"><span>Merry</span> <span>Christmas</span></h1>
-        <p>Games for the whole family to play together, wherever everyone is tonight.</p>
+        <p>Games for cousins, family and friends to play together, wherever everyone is tonight.</p>
         <a class="button" href="#games">See the games</a>
       </div>
-      <img class="appachan" src="/assets/landing/appachan.webp" width="1150" height="1227"
-        alt="A felt grandfather with a big white moustache and gold glasses, in a red Santa coat and a Kerala mundu. He holds a plum cake and a small Christmas tree." />
+      <div class="grandfather">
+        <div class="appachan">
+          <img src="/assets/landing/appachan.webp" width="1150" height="1227"
+            alt="A felt grandfather with a big white moustache and gold glasses, in a red Santa coat and a Kerala mundu. He holds a plum cake and a small Christmas tree." />
+          <button class="cake" id="cake" aria-label="The plum cake. Something is tucked inside it." aria-haspopup="dialog"><span aria-hidden="true">Psst, look inside</span></button>
+        </div>
+      </div>
     </section>
 
     <section class="night" id="games" aria-labelledby="night-title">
@@ -116,7 +121,7 @@
       </ul>
       <div class="friend-text">
         <h2 id="friend-title">Christmas Friend</h2>
-        <p>A Secret Santa for family in different cities. Share wishlists in private, keep couples apart, and post your presents. If someone drops out late, the draw mends itself and stays secret.</p>
+        <p>A Secret Santa for family and friends in different cities. Share wishlists in private, keep couples apart, and post your presents. If someone drops out late, the draw mends itself and stays secret.</p>
         <a class="button" href="/friend/">Start a group</a>
         <p class="players">For 3 to 24 people, over as many days as the post needs.</p>
       </div>
@@ -127,7 +132,7 @@
         <h2 id="how-title">How to play together</h2>
         <ol>
           <li><h3>Pick a game and open a room</h3><p>One of you does this. Every game works on phones and laptops.</p></li>
-          <li><h3>Send the code to the family group</h3><p>It has six letters, and the first two say which game it is.</p></li>
+          <li><h3>Send the code to your group</h3><p>It has six letters, and the first two say which game it is.</p></li>
           <li><h3>Everyone joins, then you start</h3><p>They type the code here or open your invite link. Whoever opened the room starts the game when everyone is in.</p></li>
         </ol>
       </div>
@@ -166,8 +171,25 @@
 
   <footer>
     <p class="wish">Happy Christmas from Kerala</p>
-    <p>Go and call your grandparents.</p>
+    <p>Go and call someone you miss.</p>
+    <p class="clue"><a href="#hello">Appachan has hidden a letter in his plum cake.</a></p>
   </footer>
+
+  <dialog class="letter" id="letter" aria-labelledby="letter-title">
+    <div class="letter-sheet">
+      <img class="letter-cake" src="/assets/landing/note-cake.webp" width="640" height="567" alt="" loading="lazy" />
+      <div class="letter-paper">
+        <h2 id="letter-title" tabindex="-1" autofocus>For everyone who can’t be home this year</h2>
+        <p>Some of us will be at the big table this Christmas. Some of us will be in a hostel room, on a night shift, or in a city where it isn’t even midnight yet.</p>
+        <p>We made Plum Cake Club for you, and for the people you’re missing.</p>
+        <p>A game can’t hand you a slice of cake, or pull you into a hug at the door. But for one evening it can put all of you in the same room, laughing at the same silly thing at the same moment. Some nights, that’s what home feels like.</p>
+        <p>So send someone the code. Stay for one more round. And when the clock turns to New Year, be the first voice they hear.</p>
+        <p>However far apart you are tonight, we hope this brings you a little closer. There’s always a slice saved for you here.</p>
+        <p class="letter-from">With all our love,<br />Plum Cake Club</p>
+        <div class="letter-do"><button id="letter-send">Send it to someone you miss</button><button class="plain" id="letter-close">Close the letter</button></div>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="/src/landing/main.ts"></script>
 </body>

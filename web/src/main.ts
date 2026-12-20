@@ -482,7 +482,7 @@ function showRoom() {
   const host = lobby[0] ?? 'the host';
   const line = (text: string, className = '') => Object.assign(document.createElement('li'), { textContent: text, className });
   el('room-code').textContent = room.code;
-  el('count').textContent = lobby.length ? `${lobby.length} of ${MAX_COUSINS} cousins here` : 'You are in';
+  el('count').textContent = lobby.length ? `${lobby.length} of ${MAX_COUSINS} players here` : 'You are in';
   el('players').replaceChildren(...lobby.map((name, i) => {
     const li = line(name);
     if (i === 0) li.append(Object.assign(document.createElement('span'), { textContent: 'Host' }));

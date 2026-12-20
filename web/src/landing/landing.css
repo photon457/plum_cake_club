@@ -31,10 +31,21 @@ a { color: inherit; }
 .hero h1 { font-size: clamp(4rem, min(9.4vw, 19svh), 10.5rem); line-height: .96; letter-spacing: -.01em; margin-left: -.03em; }
 .hero h1 span { display: block; width: max-content; padding: .25em .15em .12em .1em; margin: -.25em 0 -.07em -.1em; }
 .hero-text p { max-width: 25ch; margin: 1em 0 1.5em; font-size: clamp(1.25rem, 1.75vw, 1.65rem); line-height: 1.35; }
-.appachan { position: absolute; z-index: 1; right: max(-2vw, calc(50vw - 860px)); bottom: -2.5%; height: min(88svh, 62vw); min-height: 500px; width: auto; max-width: none;
+.appachan { position: absolute; z-index: 1; right: max(-2vw, calc(50vw - 860px)); bottom: -2.5%; height: min(88svh, 62vw); min-height: 500px; aspect-ratio: 1150 / 1227; }
+.grandfather { display: contents; }
+.appachan img { width: 100%; height: 100%; max-width: none;
   --soft: linear-gradient(90deg, transparent, #000 14%, #000 92%, transparent); -webkit-mask: var(--soft); mask: var(--soft); }
+/* the plum cake in his hand is a button; a glint on the icing is the only clue */
+.cake { position: absolute; left: 15.5%; top: 42%; width: 27%; height: 16%; padding: 0; border-radius: 40%; background: none; }
+.cake:hover { background: none; }
+.cake::before { content: ''; position: absolute; left: 66%; top: 2%; width: 24%; aspect-ratio: 1; background: #fff6df; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); filter: drop-shadow(0 0 6px #ffcf8a); scale: .6; animation: glint 6s 4s ease-in-out infinite backwards; }
+.cake span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: .5em .8em .55em; border-radius: 6px; background: var(--cream); color: var(--deep); font-size: 1.1rem; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.cake:is(:hover, :focus-visible) span { opacity: 1; }
+@keyframes glint { 0%, 72%, 100% { scale: 0; rotate: -30deg; } 84% { scale: 1; rotate: 20deg; } }
+@media (hover: none) { .cake span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cake::before { animation: none; } }
 
-.sky { position: absolute; z-index: 0; left: calc(var(--gutter) + min(32vw, 560px)); top: clamp(76px, 10svh, 120px); width: clamp(120px, min(15vw, 27svh), 240px); }
+.sky { position: absolute; z-index: 0; pointer-events: none; left: calc(var(--gutter) + min(32vw, 560px)); top: clamp(76px, 10svh, 120px); width: clamp(120px, min(15vw, 27svh), 240px); }
 .moon { width: 100%; filter: brightness(1.35) saturate(.85) drop-shadow(0 0 50px #ffcf8a66); }
 .away { position: absolute; left: -32%; top: 30%; width: 190%; transform: translate(calc(var(--off, 0) * 70vw), calc(var(--off, 0) * -38svh)) rotate(calc(var(--off, 0) * -14deg)); }
 .sleigh { width: 100%; max-width: none; }
@@ -160,6 +171,29 @@ a { color: inherit; }
 
 footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(--deep); color: var(--blush); }
 .wish { font: clamp(1.8rem, 3.4vw, 2.8rem)/1.2 var(--display); color: var(--cream); margin-bottom: .2em; }
+.clue { margin-top: 1.4em; font-size: 1.1rem; }
+.clue a { display: inline-block; padding: 10px 0; text-decoration-color: var(--brass); text-underline-offset: .35em; }
+.clue a:hover { color: var(--cream); }
+
+/* ---------- the letter in the cake: the cake lands, then the paper unfolds from under it */
+.letter { width: min(600px, 100vw - 24px); max-width: none; max-height: 100dvh; margin: auto; padding: 12px 0; border: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: none; color: #43070c; }
+.letter::backdrop { background: #2a0408e0; }
+.letter-cake { position: relative; z-index: 1; width: min(250px, 56vw); margin: 0 auto -62px; filter: drop-shadow(0 12px 10px #2a040866); }
+.letter-paper { padding: 78px clamp(22px, 7vw, 56px) clamp(26px, 5vw, 44px); border-radius: 4px; background: linear-gradient(#f4e6ca, #f4e6ca 49.7%, #e6d3ad 50%, #f7ebd3 50.4%, #f4e6ca); }
+.letter h2 { font-size: clamp(1.9rem, 6.4vw, 2.6rem); line-height: 1.12; outline: none; }
+.letter p { margin-top: 1em; line-height: 1.5; }
+.letter-from { font: 1.45rem/1.35 var(--display) !important; }
+.letter-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 1.7em; }
+.letter-do button { min-height: 48px; background: #6b0f16; color: var(--cream); }
+.letter-do button:hover { background: #43070c; }
+.letter-do .plain { padding: 0; background: none; color: #43070c; font-weight: 400; text-decoration: underline; text-decoration-color: #a3121a; text-underline-offset: .3em; }
+.letter-do .plain:hover { background: none; color: #a3121a; }
+@media (prefers-reduced-motion: no-preference) {
+  .letter[open] .letter-cake { animation: land .6s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .letter[open] .letter-paper { animation: unfold .8s .35s cubic-bezier(.3, 0, .2, 1) both; }
+}
+@keyframes land { from { opacity: 0; transform: translateY(-70px) rotate(-8deg); } }
+@keyframes unfold { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
 
 /* ---------- smaller screens */
 @media (max-width: 1000px) {
@@ -170,7 +204,8 @@ footer { padding: 56px var(--gutter) 64px; text-align: center; background: var(-
   .hero-text { position: relative; inset: auto; padding: 78px var(--gutter) 0; }
   .hero h1 { font-size: clamp(3.4rem, min(19vw, 13svh), 8rem); }
   .hero-text p { margin: .7em 0 1em; }
-  .appachan { position: relative; right: auto; bottom: 0; flex: 1 1 0; align-self: center; width: auto; max-width: 100%; height: 0; min-height: 250px; margin-top: 14px; object-fit: contain; object-position: 50% 100%; }
+  .grandfather { display: block; container-type: size; position: relative; flex: 1 1 0; min-height: 250px; margin-top: 14px; }
+  .appachan { right: auto; left: 50%; bottom: 0; width: min(100cqw, 100cqh * 1150 / 1227); height: auto; min-height: 0; transform: translateX(-50%); }
   .sky { left: auto; right: calc(var(--gutter) + 4px); top: 76px; width: min(24vw, 15svh); }
   .resolve { grid-template-columns: 1fr; gap: 10px; padding-top: 70px; }
   .chrillion, .grinch { grid-template-columns: 1fr; gap: 40px; }

@@ -5,7 +5,7 @@ const pick = <T>(list: readonly T[], random: Random) => list[random(list.length)
 
 const HOUSE_RESOLUTIONS = [
   'Stop saying “on my way” while still in the bath.',
-  'Reply to the family group before somebody calls your mother.',
+  'Reply to the group chat before somebody calls your mother.',
   'Return the steel tiffin box you borrowed in 2019.',
   'Stop leaving one bite so you don’t have to wash the plate.',
   'Learn one dish that is not Maggi.',
@@ -44,7 +44,7 @@ export function reactTo({ author, target, right, wrong }: Outcome, random: Rando
   if (!author) {
     return right.length
       ? pick([`Yes, yes, that one was mine. ${right[0]} knows my handwriting.`, `${right[0]} caught me. I have been writing these since before you were born.`], random)
-      : pick(['That was me. Seventy-eight years old and still the best liar in this room.', 'I wrote it, and you all blamed each other. Lovely family.', `Mine. And I meant every word, ${target}.`], random);
+      : pick(['That was me. Seventy-eight years old and still the best liar in this room.', 'I wrote it, and you all blamed each other. Lovely people.', `Mine. And I meant every word, ${target}.`], random);
   }
   if (!right.length && !wrong.length) return pick([`It was ${author}. Nobody guessed, so nobody can complain.`, `${author} wrote it, and all of you slept through it.`], random);
   if (!right.length) return pick([`Nobody suspected ${author}. Lock your cupboards.`, `${author} fooled every one of you. I am proud, and also worried.`, `All wrong. ${author} is sitting there with that innocent face.`], random);
@@ -61,7 +61,7 @@ export function reactTo({ author, target, right, wrong }: Outcome, random: Rando
 const PROPHECIES = [
   (n: string, y: number) => `${n} will keep this perfectly until the second week of January ${y}, and will describe those days as “a journey”.`,
   (n: string) => `By the rains, ${n} will tell people it was never really a resolution, more of a feeling.`,
-  (n: string) => `${n} will succeed, and will mention it at every family function without being asked.`,
+  (n: string) => `${n} will succeed, and will mention it at every get-together without being asked.`,
   (n: string) => `I see an alarm clock. I see ${n} pressing it. I see ${n} pressing it again.`,
   (n: string, y: number) => `In August ${y}, ${n} will remember this tin, go quiet, and begin immediately.`,
   (n: string) => `${n} will buy the shoes, the bottle and the special bag. We will speak about the rest later.`,

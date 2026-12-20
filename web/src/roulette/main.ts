@@ -435,7 +435,7 @@ function resume(deadline: number) {
 function calendar(link: string, when: number, who: string[]) {
   const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const safe = (s: string) => s.replace(/[\\;,]/g, '\\$&');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Family Games//Resolution Roulette//EN', 'BEGIN:VEVENT', `UID:${link.slice(-32)}@family-games`, `DTSTAMP:${stamp(Date.now())}`,
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Plum Cake Club//Resolution Roulette//EN', 'BEGIN:VEVENT', `UID:${link.slice(-32)}@family-games`, `DTSTAMP:${stamp(Date.now())}`,
     `DTSTART:${stamp(when)}`, `DTEND:${stamp(when + 3_600_000)}`, 'SUMMARY:Open the Resolution Roulette tin', `DESCRIPTION:${safe(`With ${list(who)}. ${link}`)}`, `URL:${link}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:The tin opens in ten minutes', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   const a = h('a', { href: window.URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' })), download: 'open-the-tin.ics' });
   a.click();

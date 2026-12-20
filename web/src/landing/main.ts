@@ -1,6 +1,7 @@
 // The landing page's motion: snow, the scroll-driven tiptoe past Appachan, and stockings that swing. No library.
 import { gameOf, readCode, type GameId } from '../../../shared/codes';
 import { goToRoom } from '../join';
+import './letter';
 import { startCountdown } from './newyear';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;

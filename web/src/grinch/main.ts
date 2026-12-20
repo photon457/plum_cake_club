@@ -109,7 +109,7 @@ function lobby(v: View): Screen {
     };
   }
   return {
-    key: 'lobby', words: `${heading('The room is open')}<p class="lead">Code <strong class="code-big">${room.code}</strong><br />Friends type it on the Family Games page, or open your link.</p>`,
+    key: 'lobby', words: `${heading('The room is open')}<p class="lead">Code <strong class="code-big">${room.code}</strong><br />Friends type it on the Plum Cake Club page, or open your link.</p>`,
     stage: crowd(v.players, { say: (p) => (p.id === me() ? 'You' : '') }),
     acts: `${button('copy', shares ? 'Send the link' : 'Copy the link', 'outline')}${isHost() ? `${settings(v)}${button('deal', short || 'Hand out the cards', '', Boolean(short))}` : `<p class="wait">Waiting for ${safe(hostName)} to start.</p>`}`,
   };

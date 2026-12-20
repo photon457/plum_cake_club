@@ -3,6 +3,7 @@
 # Scenes: appachan sleigh bedroom bedroom-awake cousin-a cousin-b chimney baubles scroll clock lantern moon garland digits rocket bottle tin lid seal slip
 #   for Chrillion: climber treetop house-a house-b church cloud parachute gingerbread planet summit coal cane bell tinsel
 #   for Find the Grinch: snowman-body snowman-scarf snowman-head snowman-cross grinch-mask grinch secret-box secret-lid
+#   for the hidden letter on the landing page: note-cake
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feltlib
@@ -949,6 +950,17 @@ def parcel(q):
     front('parcel', 900, 900, 3.1, q, 0)
 
 
+def note_cake(q):
+    """Plum Cake Club's own cake, with a letter tucked into the icing."""
+    with group((0, 0, -0.95), (R(13), 0, 0)):
+        plum_cake(1.25)
+        with group((0.3, 0.42, 1.95), (R(-6), R(13), R(-5))):
+            block((0, 0, 0), (1.35, 0.06, 0.92), mat(CREAM), round_=0.02, hairy=0.01, lump=0)
+            for d in (-1, 1): rope([(0.64 * d, -0.045, 0.42), (0.3 * d, -0.05, 0.14), (0, -0.05, -0.06)], 0.018, mat('#a5733f'), hairy=0, lump=0)
+            ball((0, -0.08, -0.04), (0.14, 0.05, 0.14), mat(RED), hairy=0.01, lump=0)
+    front('note-cake', 1000, 900, 4.1, q, 0.1)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
@@ -959,7 +971,7 @@ SCENES = {
     'tin': tin, 'lid': lid, 'seal': seal, 'slip': slip,
     'climber': climber, 'treetop': treetop, 'house-a': house_a, 'house-b': house_b, 'church': church, 'cloud': cloud, 'parachute': parachute, 'gingerbread': gingerbread, 'planet': planet, 'summit': summit, 'coal': coal, 'cane': cane, 'bell': bell, 'tinsel': tinsel,
     'snowman-body': snowman_body, 'snowman-scarf': snowman_scarf, 'grinch-mask': grinch_mask, 'grinch': grinch, 'secret-box': secret_box, 'secret-lid': secret_lid,
-    'letterbox': letterbox, 'stocking': stocking, 'stocking-trim': stocking_trim, 'parcel': parcel,
+    'note-cake': note_cake, 'letterbox': letterbox, 'stocking': stocking, 'stocking-trim': stocking_trim, 'parcel': parcel,
     'snowman-head': lambda q: (snow_head(False), part('snowman-head', q)), 'snowman-cross': lambda q: (snow_head(True), part('snowman-cross', q)),
 }
 for name in [a for a in args if a != 'draft']:

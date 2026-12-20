@@ -200,7 +200,7 @@ function trouble(v: View) {
 }
 
 function drawRun(v: View, boss: boolean, waits: boolean, organiser: string) {
-  const invite = `<p>Code <span class="code-big">${withGame('friend', v.room)}</span></p><p>Friends type it on the Family Games page, or open your link.</p><button class="outline" data-do="invite">${finger ? 'Send the invite' : 'Copy the invite'}</button>`;
+  const invite = `<p>Code <span class="code-big">${withGame('friend', v.room)}</span></p><p>Friends type it on the Plum Cake Club page, or open your link.</p><button class="outline" data-do="invite">${finger ? 'Send the invite' : 'Copy the invite'}</button>`;
   if (v.stage === 'open') return put($('run'), '');
   if (waits) return put($('run'), `<h2>You’re nearly in</h2><p>The names were drawn before you came, so ${esc(organiser)} has to let you in. Write your wishlist while you wait.</p>`);
   if (v.stage === 'drawn') {
@@ -255,8 +255,8 @@ const DO: Record<string, (b: HTMLElement) => Promise<string | void> | string | v
   here: () => act({ do: 'arrived', on: true }),
   'not-here': () => act({ do: 'arrived', on: false }),
   address: async () => { const f = view!.friend!; try { await navigator.clipboard.writeText(`${f.name}\n${f.address}`); toast('Address copied.'); } catch { toast('This browser won’t copy. Press and hold the address instead.'); } },
-  invite: () => send(`Join “${view!.title}”, our Secret Santa. Write your wishlist here:`, groupLink(), 'Invite copied. Paste it in the family group.'),
-  tell: () => send(view!.lately ? `${view!.lately.name} can’t take part in “${view!.title}” any more. Open your page and look in your stocking again, because your person may have changed:` : `The names are drawn for “${view!.title}”. Open your page to see who you have:`, groupLink(), 'Message copied. Paste it in the family group.'),
+  invite: () => send(`Join “${view!.title}”, our Secret Santa. Write your wishlist here:`, groupLink(), 'Invite copied. Paste it in your group chat.'),
+  tell: () => send(view!.lately ? `${view!.lately.name} can’t take part in “${view!.title}” any more. Open your page and look in your stocking again, because your person may have changed:` : `The names are drawn for “${view!.title}”. Open your page to see who you have:`, groupLink(), 'Message copied. Paste it in your group chat.'),
   own: () => send('', ownLink(), 'Copied. Keep it somewhere only you can see.'),
   together: (b) => act({ do: 'apart', a: b.dataset.a!, b: b.dataset.b!, on: false }),
   admit: (b) => act({ do: 'admit', id: b.dataset.id! }),

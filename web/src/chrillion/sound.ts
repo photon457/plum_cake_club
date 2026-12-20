@@ -133,6 +133,25 @@ export function createSound() {
     /** A friend has finished, arrived, or rung their bell. */
     pop() { if (ready()) note(520, now(), 0.12, 0.2, 'sine', undefined, 880); },
     ring(k: number) { if (ready()) { const t = now(); chime([84, 79, 86, 81, 88, 76, 91, 83][k % 8], t, 1.2, 0.22); jingle(t, 4, 0.02); } },
+    /** Santa's harness bells, trotting, for as long as he is in the air. */
+    sleigh(seconds: number) {
+      if (!ready()) return;
+      const t = now();
+      wind(t, seconds, 0.12, 500, 1500);
+      for (let s = 0; s < seconds; s += 0.42) jingle(t + s, 2, 0.022);
+    },
+    land() { if (ready()) { const t = now(); note(120, t, 0.35, 0.4, 'sine', undefined, 52); wind(t, 0.6, 0.26, 1800, 400); jingle(t + 0.05, 5, 0.03); } },
+    /** "We wish you a merry Christmas", the first line. */
+    merry() {
+      if (!ready()) return;
+      const start = now() + 0.35, beat = 0.3;
+      let at = 0;
+      for (const [midi, beats] of [[67, 1], [72, 1], [72, 0.5], [74, 0.5], [72, 0.5], [71, 0.5], [69, 1], [69, 1], [69, 1], [74, 1], [74, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [71, 1], [67, 2]]) {
+        chime(midi + 12, start + at * beat, 1.3, 0.17);
+        at += beats;
+      }
+      [[1, 48], [4, 53], [7, 50], [10, 55]].forEach(([b, midi]) => note(hz(midi), start + b * beat, beat * 3, 0.16, 'triangle', undefined, undefined, 0.03));
+    },
     finish(height: number) {
       if (!ready()) return;
       const t = now(), run = [67, 72, 76, 79, 84, 88, 91, 96].slice(0, 4 + Math.round(Math.min(1, height / 7000) * 4));

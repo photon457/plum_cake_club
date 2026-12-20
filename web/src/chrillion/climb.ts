@@ -83,6 +83,8 @@ export interface View {
   /** Yours first. */
   climbers: Climber[];
   ruler: boolean;
+  /** Whether he crosses the sky. Not while he is busy visiting. */
+  santa: boolean;
   lantern: boolean;
 }
 
@@ -172,7 +174,7 @@ export function drawClimb(c: Ctx, v: View) {
   });
 
   // Santa crosses in front of the moon
-  if (height > 1700 && height < 3600) {
+  if (v.santa && height > 1700 && height < 3600) {
     const lap = still ? 0.55 : wrap(t / 17, 1);
     picture('sleigh', cx - reach * (cx > w * 0.6 ? 0.6 : 1.5) + lap * reach * (cx > w * 0.6 ? 2.6 : 3), yOf(2600, 0.85) + Math.sin(lap * 9) * 14, unit * 0.7, -0.04);
   }

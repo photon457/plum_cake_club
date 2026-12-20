@@ -142,7 +142,7 @@ A Christmas game at `/chrillion/`, for one person or up to eight: the rarer a tr
 An AI on OpenRouter judges answers that are not on a question's list. The key is the one Resolution Roulette uses (§11). The stack is still called `KrisKrill`, the game's first name, so that its live addresses in `web/.env.production` do not change.
 
 ## 13. Room codes
-Every game uses six letters: two for the game (`AP` Don't Wake Appachan, `RR` Resolution Roulette, `CH` Chrillion, `FG` Find the Grinch) and four for the room. `shared/codes.ts` reads and checks them. Servers only know the room's four letters: each game's connection file adds the first two when it shows a code and drops them when it joins, so the servers did not have to change together.
+Every game uses six letters: two for the game (`AP` Don't Wake Appachan, `RR` Resolution Roulette, `CH` Chrillion, `FG` Find the Grinch, `CF` Christmas Friend) and four for the room. `shared/codes.ts` reads and checks them. Servers only know the room's four letters: each game's connection file adds the first two when it shows a code and drops them when it joins, so the servers did not have to change together.
 
 The join box on the landing page asks for a name and a code, then `web/src/join.ts` hands both to the right game, which goes straight into the room. Typing another game's code inside a game does the same. Invite links (`?join=CODE`) still ask for a name.
 
@@ -164,3 +164,24 @@ The host's browser runs Chrillion and Find the Grinch, and phones drop the conne
 Every page works from 320 px wide, upright and sideways, and links are at least 44 px tall under a finger.
 
 Don't Wake Appachan has thumb controls in `web/src/ui/touch.ts`: the stick appears under the left thumb (a gentle push sneaks, a full push walks and makes noise), dragging on the right looks around, and buttons use, throw, switch the lamp and make noise. They appear on touch screens, or the first time a finger touches the page. On a phone the graphics start on Low, the picture gets coarser if it drops under 27 frames a second, and uniform buffers are off, because ten lights need more of them than many phones have.
+
+## 16. Christmas Friend
+A Secret Santa by post at `/friend/`, for 3 to 24 people over days or weeks. ("Christmas Friend" is what Secret Santa is called in Kerala.)
+
+| Where | What |
+|---|---|
+| `shared/friend/draw.ts` | the draw, the repair, and what is wrong when no draw is possible |
+| `shared/friend/group.ts` | the rules of a group, and `viewFor`, which decides what each person may know |
+| `shared/friend/server.ts` | groups and who may do what; needs only the same `Store` as Roulette |
+| `infra/lambda/friend.ts` | the same on the HTTP API (`POST /friend`) and DynamoDB, through `infra/lambda/store.ts` |
+| `web/tools/friend-dev.ts` | the same inside `npm run dev`, kept in `node_modules/.cache/friend.json` |
+
+- **The draw.** Nobody draws themselves, and pairs the organiser keeps apart never draw each other. It shuffles until the result is allowed, which makes every possible draw equally likely. If the pairs are so many that 3,000 shuffles fail, it solves the draw as an assignment problem (the Hungarian method), so it only ever fails when no draw exists. The organiser's page says who is stuck before they try, and warns when someone could only ever draw one person.
+- **A late dropout.** The gap is closed by the same solver: keeping your person costs nothing, changing costs 1, and changing after you have bought something costs 100 more. So as few people as possible change, and buyers only if there is no other way. Usually it is one person, the one who was buying for whoever left.
+- **What gives nothing away.** Everyone gets the same notice ("look in your stocking again"), and only those who changed see "You have someone new". The organiser is told that too. Pairs lock after the draw, because watching what a new pair changes would reveal it. The gift day can then only move later, because the names come out that day (midnight, Indian time).
+- **If no repair is possible** (fewer than three left, or the pairs block it), the group goes back to gathering. The old draw is kept on the server, so the next one still changes as little as it can.
+- **Latecomers** wait until the organiser lets them in. One other person changes.
+- **Who you are** is a 128-bit token in `localStorage`, or your own link (`/friend/#CODE.token`), whose token the browser never sends in an address. There is no account and no email, so the page cannot message anyone: the organiser gets a message to paste into the family group.
+- **Private data:** a wishlist and an address go to their writer and to the person buying for them. A group is deleted 30 days after its gift day, and a person's details as soon as they leave. Whoever runs the AWS account can read the table. Anyone with a code can join before the draw, so the organiser is asked to check the names.
+- **Turning it on:** `cdk deploy` in `infra/`. The page uses `VITE_API_URL`, so there is no new variable.
+- **Art:** `web/tools/felt_scenes.py`, then `node tools/convert-friend.mjs`.

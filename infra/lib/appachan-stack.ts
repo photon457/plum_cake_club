@@ -29,7 +29,8 @@ class AppachanStack extends Stack {
       corsPreflight: { allowOrigins: ['*'], allowMethods: [CorsHttpMethod.POST], allowHeaders: ['content-type'] },
     });
     // Caps the bill if someone hammers the public URL.
-    (api.defaultStage!.node.defaultChild as CfnStage).defaultRouteSettings = { throttlingRateLimit: 5, throttlingBurstLimit: 10 };
+    const apiStage = api.defaultStage!.node.defaultChild as CfnStage;
+    apiStage.defaultRouteSettings = { throttlingRateLimit: 5, throttlingBurstLimit: 10 };
 
     const model = MODEL.replace(/^global\./, '');
     const askClaude = new PolicyStatement({
@@ -104,6 +105,15 @@ class AppachanStack extends Stack {
     });
     rouletteSockets.grantManageConnections(roulette);
     const rouletteStage = new WebSocketStage(this, 'RouletteLive', { webSocketApi: rouletteSockets, stageName: 'live', autoDeploy: true, throttle: { rateLimit: 50, burstLimit: 100 } });
+
+    // Christmas Friend: groups that last for weeks, on the HTTP API the page already knows.
+    const groups = tables('FriendGroups', { timeToLiveAttribute: 'ttl', removalPolicy: RemovalPolicy.RETAIN, pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true } });
+    const friend = lambda('friend', { GROUPS: groups.tableName });
+    groups.grantReadWriteData(friend);
+    const friendRoutes = api.addRoutes({ path: '/friend', methods: [HttpMethod.POST], integration: new HttpLambdaIntegration('friendRoute', friend) });
+    // Open pages look for news every few seconds, so this route may be busier than the ones that call an AI.
+    apiStage.routeSettings = { 'POST /friend': { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 } };
+    for (const r of friendRoutes) apiStage.node.addDependency(r);
 
     new CfnOutput(this, 'RouletteWsUrl', { value: rouletteStage.url });
     new CfnOutput(this, 'WsUrl', { value: stage.url });

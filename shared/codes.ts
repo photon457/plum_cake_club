@@ -6,6 +6,7 @@ export const GAMES = {
   roulette: { prefix: 'RR', name: 'Resolution Roulette', path: '/roulette/' },
   chrillion: { prefix: 'CH', name: 'Chrillion', path: '/chrillion/' },
   grinch: { prefix: 'FG', name: 'Find the Grinch', path: '/grinch/' },
+  friend: { prefix: 'CF', name: 'Christmas Friend', path: '/friend/' },
 } as const;
 export type GameId = keyof typeof GAMES;
 

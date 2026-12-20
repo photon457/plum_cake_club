@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Christmas Friend: Secret Santa for people in different cities</title>
+  <meta name="description" content="Run a Secret Santa with friends and family in different cities. Set a budget, share wishlists in private, keep couples apart, and carry on when somebody drops out." />
+  <meta property="og:title" content="Christmas Friend" />
+  <meta property="og:description" content="Secret Santa by post. Nobody knows who has whom, not even the organiser." />
+  <meta property="og:image" content="/assets/friend/og-image.jpg" />
+  <meta name="theme-color" content="#4d060b" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="/assets/friend/parcel.webp" type="image/webp" />
+  <link rel="stylesheet" href="/src/friend/friend.css" />
+</head>
+
+<body data-screen="home">
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <header class="bar">
+    <a class="home" href="/">Home</a>
+    <button class="link" id="all" type="button" hidden>Your groups</button>
+  </header>
+  <p id="lost" class="lost" role="status" hidden>No connection. Trying again.</p>
+
+  <main id="front">
+    <img class="letterbox" src="/assets/friend/letterbox.webp" width="1000" height="1000" alt="A red felt letterbox with snow on top and parcels stacked beside it." />
+
+    <section data-screen="home">
+      <h1 class="title" tabindex="-1">Christmas Friend</h1>
+      <p class="lead">Secret Santa for people in different cities. Everyone writes a wishlist, the draw stays secret, and if someone drops out you don’t have to start again.</p>
+      <div class="row"><button data-go="start">Start a group</button><button class="outline" data-go="join">Join with a code</button></div>
+      <div id="mine" hidden><h2>Your groups</h2><ul id="groups"></ul></div>
+    </section>
+
+    <section data-screen="start" hidden>
+      <h1 tabindex="-1">Start a group</h1>
+      <form id="start" novalidate>
+        <label>Your name <input name="name" maxlength="14" autocomplete="given-name" /></label>
+        <label>Name of the group <input name="title" maxlength="40" autocomplete="off" placeholder="The cousins" /></label>
+        <div class="pair">
+          <label>Budget for each present <input name="amount" inputmode="numeric" maxlength="7" autocomplete="off" /></label>
+          <label>Currency <select name="currency"></select></label>
+        </div>
+        <label>Gift day <input name="day" type="date" aria-describedby="day-help" /></label>
+        <p class="small" id="day-help">Everyone opens their present, and the names come out.</p>
+        <p class="warn" role="alert"></p>
+        <div class="row"><button>Start the group</button><button type="button" class="link" data-go="home">Back</button></div>
+      </form>
+    </section>
+
+    <section data-screen="join" hidden>
+      <h1 tabindex="-1" id="join-title">Join a group</h1>
+      <p class="lead" id="join-lead">Type the code the organiser sent you.</p>
+      <form id="join" novalidate>
+        <label id="code-row">Code <input name="code" class="code" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+        <label>Your name <input name="name" maxlength="14" autocomplete="given-name" /></label>
+        <p class="warn" role="alert"></p>
+        <div class="row"><button>Join the group</button><button type="button" class="link" data-go="home">Back</button></div>
+      </form>
+    </section>
+  </main>
+
+  <main id="group" hidden>
+    <header class="top">
+      <h1 id="title" tabindex="-1"></h1>
+      <p class="lead" id="plan-text"></p>
+    </header>
+    <div id="notice" role="status"></div>
+    <div class="line-wrap"><ul id="line" class="line" aria-label="Who’s in"></ul><p class="small" id="line-note"></p></div>
+    <div class="cols">
+      <div class="col">
+        <section id="friend" hidden></section>
+        <section id="parcel" hidden></section>
+        <section id="list" hidden></section>
+        <section id="wish-box">
+          <h2>Your wishlist</h2>
+          <p>Only the person who draws you can read this. The organiser can’t.</p>
+          <form id="wish">
+            <label>What would you like? <textarea name="wish" rows="4" maxlength="600" placeholder="Filter coffee, a good torch, a T-shirt in M. Anything but socks."></textarea></label>
+            <label>Where should it be posted? <textarea name="address" rows="3" maxlength="300" autocomplete="street-address" placeholder="Full address with the PIN code, and a phone number"></textarea></label>
+            <div class="row"><button>Save my wishlist</button><span id="saved" role="status"></span></div>
+          </form>
+        </section>
+      </div>
+      <div class="col">
+        <section id="waiting" hidden></section>
+        <section id="run" hidden></section>
+        <section id="apart" hidden>
+          <h2>Keep people apart</h2>
+          <p>Couples, or two people who always buy for each other. They won’t draw one another, and only you can see this list.</p>
+          <ul id="pairs"></ul>
+          <form id="pair"><select name="a" aria-label="First person"></select><span>and</span><select name="b" aria-label="Second person"></select><button class="outline">Keep apart</button></form>
+        </section>
+        <section id="more"></section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="ask" aria-labelledby="ask-title"><div id="ask-body"></div></dialog>
+  <p id="toast" class="toast" role="status" hidden></p>
+  <script type="module" src="/src/friend/main.ts"></script>
+</body>
+
+</html>

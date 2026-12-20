@@ -4,6 +4,7 @@ import { GAMES, codeFor, gameOf, readCode, roomPart, withGame } from '../../shar
 it('opens the right game from the first two letters', () => {
   expect(readCode('APKTQX')).toEqual({ game: 'appachan', code: 'APKTQX' });
   expect(readCode(' rr-ktqx ')).toEqual({ game: 'roulette', code: 'RRKTQX' });
+  expect(readCode('cfktqx')).toEqual({ game: 'friend', code: 'CFKTQX' });
   expect(readCode('ch ktqx')).toEqual({ game: 'chrillion', code: 'CHKTQX' });
   expect(gameOf('c')).toBeNull();
   expect(gameOf('ch')).toBe('chrillion');

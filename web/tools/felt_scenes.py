@@ -876,6 +876,79 @@ def secret_lid(q):
     front('secret-lid', 900, 900, 3.0, q, 1.05)
 
 
+# ------------------------------------------------------------------ Christmas Friend: presents by post, and a stocking for everyone
+def parcel_box(w, d, h, paper='#b98a52', twine=CREAM):
+    """Standing on the floor at the origin."""
+    block((0, 0, h / 2), (w, d, h), mat(paper), round_=0.05, hairy=0.02, lump=0.02)
+    t = mat(twine)
+    x = -w * 0.16
+    rope([(x, -d / 2 - 0.03, 0.02), (x, -d / 2 - 0.035, h / 2), (x, -d / 2 - 0.02, h + 0.02), (x, 0, h + 0.035), (x, d / 2, h + 0.02)], 0.028, t, hairy=0.006, lump=0)
+    rope([(-w / 2 - 0.02, -d / 2 - 0.03, h * 0.52), (0, -d / 2 - 0.045, h * 0.52), (w / 2 + 0.02, -d / 2 - 0.03, h * 0.52)], 0.028, t, hairy=0.006, lump=0)
+    for k in (-1, 1): rope([(-w * 0.16, -d / 2 - 0.06, h * 0.52), (-w * 0.16 + 0.16 * k, -d / 2 - 0.1, h * 0.52 + 0.13), (-w * 0.16 + 0.24 * k, -d / 2 - 0.1, h * 0.52 - 0.02), (-w * 0.16, -d / 2 - 0.07, h * 0.52)], 0.024, t, hairy=0.006, lump=0)
+
+
+def stamp(x, y, z, colour=RED, s=0.3):
+    block((x, y, z), (s, 0.03, s * 1.2), mat(SNOW), round_=0.01, hairy=0.006, lump=0)
+    block((x, y - 0.02, z), (s * 0.74, 0.03, s * 0.92), mat(colour), round_=0.01, hairy=0.006, lump=0)
+    star((x, y - 0.05, z), s * 0.27, mat(GOLD))
+
+
+def letterbox(q):
+    """A red pillar box in the snow with too many parcels for its slot."""
+    red = mat('#b3161d'); dk = mat('#241a1c')
+    studio((0, 0, 1.7), 1.0); floor_shadow()
+    with group((-0.35, 0.1, 0), (0, R(-2), R(7))):
+        lathe((0, 0, 0), [(0, 0), (0.98, 0), (1.0, 0.08), (0.98, 0.42), (0.9, 0.5), (0, 0.5)], dk, hairy=0.018, lump=0.02)
+        lathe((0, 0, 0.46), [(0, 0), (0.86, 0), (0.84, 0.2), (0.83, 2.35), (0.86, 2.4), (0, 2.4)], red, hairy=0.026, lump=0.03)
+        ring((0, 0, 1.0), 0.85, 0.05, red, hairy=0.02, lump=0); ring((0, 0, 2.78), 0.88, 0.06, red, hairy=0.02, lump=0)
+        lathe((0, 0, 2.82), [(0, 0), (1.04, 0), (1.08, 0.1), (1.0, 0.24), (0.72, 0.44), (0.35, 0.55), (0, 0.58)], red, hairy=0.026, lump=0.03)
+        # snow on the cap, sliding over one side
+        ball((0.02, 0, 3.22), (0.92, 0.86, 0.3), mat(SNOW), hairy=0.03, lump=0.09, count=8000)
+        ball((0.56, -0.5, 3.08), (0.36, 0.28, 0.2), mat(SNOW), hairy=0.028, lump=0.06); ball((-0.45, -0.62, 3.06), (0.26, 0.2, 0.15), mat(SNOW), hairy=0.028, lump=0.06)
+        # the slot, with an envelope that did not quite make it
+        block((0, -0.84, 2.36), (0.98, 0.14, 0.3), red, round_=0.05, hairy=0.018, lump=0)
+        block((0, -0.92, 2.36), (0.78, 0.05, 0.13), dk, round_=0.02, hairy=0.004, lump=0)
+        with group((0.08, -1.04, 2.28), (R(-28), R(7), 0)):
+            block((0, 0, 0), (0.6, 0.04, 0.4), mat(CREAM), round_=0.015, hairy=0.008, lump=0)
+            for d in (-1, 1): rope([(0.28 * d, -0.03, 0.17), (0.13 * d, -0.035, 0.06), (0, -0.035, -0.03)], 0.012, mat('#a5733f'), hairy=0, lump=0)
+            ball((0, -0.05, -0.03), (0.07, 0.03, 0.07), mat(RED), hairy=0.008, lump=0)
+        # the plate and its star, and a wreath round them
+        block((0, -0.84, 1.55), (0.66, 0.1, 0.74), mat(CREAM), round_=0.04, hairy=0.014, lump=0)
+        star((0, -0.94, 1.55), 0.24, mat(GOLD))
+    with group((1.15, -0.5, 0), (0, 0, R(-13))): parcel_box(1.35, 0.95, 0.8); stamp(0.42, -0.52, 0.56)
+    with group((1.1, -0.42, 0.82), (0, 0, R(9))): parcel_box(0.95, 0.75, 0.58, '#efe0c6', RED); stamp(0.27, -0.42, 0.38, FIR, 0.24)
+    with group((1.14, -0.4, 1.42), (0, R(-4), R(-16))): parcel_box(0.56, 0.5, 0.4, '#7a1219', GOLD)
+    with group((-1.5, -0.75, 0), (0, 0, R(19))): parcel_box(0.8, 0.66, 0.56, '#3f6b3a', CREAM)
+    for x, y, r in ((-0.9, -1.0, 0.34), (0.2, -1.15, 0.28), (2.0, -0.9, 0.32), (-2.1, -0.5, 0.26)): ball((x, y, 0.02), (r * 1.7, r, r * 0.42), mat(SNOW), hairy=0.028, lump=0.07)
+    camera((0, -17, 2.5), (0.0, 0, 1.6), 114)
+    render('letterbox', 1100, 1100, 128 if q else 32, scale=100 if q else 45)
+
+
+# The sock and its trim share one frame: the page dyes the sock for each person and lays the trim on top.
+SOCK = [(-0.34, 0, 1.15), (-0.34, 0, 0.6), (-0.34, 0, 0.0), (-0.3, 0, -0.55), (-0.02, 0, -1.0), (0.42, 0, -1.14), (0.86, 0, -1.16)]
+def sock_part(name, q): front(name, 900, 1200, 4.5, q, 0.12)
+
+
+def stocking(q):
+    rope(SOCK, 0.6, mat('#fff3dc'), radii=[1.0, 0.97, 0.94, 0.98, 1.0, 0.92, 0.84], hairy=0.034, lump=0.04, count=14000)
+    ball((0.9, 0, -1.16), (0.52, 0.5, 0.5), mat('#fff3dc'), hairy=0.034, lump=0.03)
+    sock_part('stocking', q)
+
+
+def stocking_trim(q):
+    c = mat(CREAM)
+    rope([(-0.34, 0.1, 1.75), (-0.5, 0.1, 2.1), (-0.34, 0.1, 2.27), (-0.18, 0.1, 2.1), (-0.34, 0.1, 1.75)], 0.045, c, hairy=0.014, lump=0)
+    lathe((-0.34, 0, 0.98), [(0.0, 0.0), (0.62, 0.0), (0.74, 0.08), (0.77, 0.4), (0.74, 0.74), (0.62, 0.82), (0, 0.8)], c, hairy=0.05, lump=0.05, count=12000)
+    ball((0.98, -0.12, -1.15), (0.5, 0.5, 0.515), c, hairy=0.03, lump=0.03)
+    ball((-0.58, -0.22, -0.93), (0.4, 0.46, 0.4), c, hairy=0.03, lump=0.03)
+    sock_part('stocking-trim', q)
+
+
+def parcel(q):
+    with group((0, 0, -0.75), (R(8), 0, R(-18))): parcel_box(2.0, 1.4, 1.3); stamp(0.66, -0.75, 0.95, RED, 0.42)
+    front('parcel', 900, 900, 3.1, q, 0)
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 quality = 'draft' not in args
 feltlib.FUZZ = 1.0 if quality else 0.5
@@ -886,6 +959,7 @@ SCENES = {
     'tin': tin, 'lid': lid, 'seal': seal, 'slip': slip,
     'climber': climber, 'treetop': treetop, 'house-a': house_a, 'house-b': house_b, 'church': church, 'cloud': cloud, 'parachute': parachute, 'gingerbread': gingerbread, 'planet': planet, 'summit': summit, 'coal': coal, 'cane': cane, 'bell': bell, 'tinsel': tinsel,
     'snowman-body': snowman_body, 'snowman-scarf': snowman_scarf, 'grinch-mask': grinch_mask, 'grinch': grinch, 'secret-box': secret_box, 'secret-lid': secret_lid,
+    'letterbox': letterbox, 'stocking': stocking, 'stocking-trim': stocking_trim, 'parcel': parcel,
     'snowman-head': lambda q: (snow_head(False), part('snowman-head', q)), 'snowman-cross': lambda q: (snow_head(True), part('snowman-cross', q)),
 }
 for name in [a for a in args if a != 'draft']:

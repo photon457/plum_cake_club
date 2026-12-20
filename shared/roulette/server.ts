@@ -17,8 +17,8 @@ export interface Deps { store: Store; prophet?: Prophet; now?: () => number; ran
 const ROOM_MS = 6 * 3_600_000;
 const MAX_RAW = 2000;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-const fairRandom: Random = (n) => { // throws away the few values that would favour small numbers
+export const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const fairRandom: Random = (n) => { // throws away the few values that would favour small numbers
   const top = Math.floor(2 ** 32 / n) * n;
   for (;;) { const [x] = crypto.getRandomValues(new Uint32Array(1)); if (x < top) return x % n; }
 };

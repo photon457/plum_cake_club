@@ -1,0 +1,8 @@
+/* Christmas Friend’s stocking, on its own page and the landing page. the sock is dyed for its owner, the trim is not */
+.stocking { position: relative; display: block; aspect-ratio: 900 / 1200; width: 100%; filter: drop-shadow(0 .4em .5em #2a040877); }
+.stocking > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stocking i { background: url(/assets/friend/stocking.webp) center / 100% 100%, var(--dye, #b3161d); background-blend-mode: multiply; -webkit-mask: url(/assets/friend/stocking.webp) center / 100% 100%; mask: url(/assets/friend/stocking.webp) center / 100% 100%; filter: brightness(1.35) saturate(1.15); }
+.stocking img { filter: brightness(1.18); }
+/* a wishlist sticking out of the top */
+.stocking b { inset: 3% 34% auto 27%; width: auto; height: 20%; background: linear-gradient(#b08a6a, #b08a6a) 50% 26% / 62% 5% no-repeat, linear-gradient(#b08a6a, #b08a6a) 50% 44% / 62% 5% no-repeat, #fff6e2; border-radius: 3px 3px 0 0; rotate: -5deg; animation: pop-in .5s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes pop-in { from { translate: 0 60%; } }

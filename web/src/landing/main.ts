@@ -1,4 +1,4 @@
-// The landing page's motion: snow, the scroll-driven tiptoe past Appachan, and ornaments that swing. No library.
+// The landing page's motion: snow, the scroll-driven tiptoe past Appachan, and stockings that swing. No library.
 import { gameOf, readCode, type GameId } from '../../../shared/codes';
 import { goToRoom } from '../join';
 import { startCountdown } from './newyear';
@@ -38,7 +38,7 @@ function placeCousin() {
   cousin.classList.toggle('step', Math.floor(x / (w * 0.16)) % 2 !== 0);
 }
 
-// ---------------------------------------------------------------- ornaments: damped pendulums pushed by the scroll
+// ---------------------------------------------------------------- stockings: damped pendulums pushed by the scroll
 const bells = [...document.querySelectorAll<HTMLElement>('.hang')].map((node, i) => ({ node, angle: 0, speed: 0, stiff: 22 + i * 5, shown: '' }));
 
 // ---------------------------------------------------------------- snow
@@ -133,6 +133,7 @@ const hints: Record<GameId, string> = {
   roulette: 'This is a room in Resolution Roulette. Your phone is the best place to play.',
   chrillion: 'This is a room in Chrillion. Play on your phone or your laptop.',
   grinch: 'This is a room in Find the Grinch. Keep your screen to yourself.',
+  friend: 'This is a Christmas Friend group. Write your wishlist when you’re in.',
 };
 // The first two letters say which game it is, so say so while they are still typing.
 const hint = () => { const game = gameOf(code.value); say(game ? hints[game] : helpText); };

@@ -13,7 +13,7 @@ import { createRoulette, memoryStore, type Memory, type Post } from '../../share
 export const ROULETTE_PATH = '/roulette-live';
 
 /** The memory store, written to a file shortly after each change. Connections are left out: they end with the server. */
-function fileStore(file: string) {
+export function fileStore(file: string) {
   let all: Memory = new Map();
   try { if (existsSync(file)) all = new Map(JSON.parse(readFileSync(file, 'utf8'))); } catch (e) { console.warn('Starting with no saved tins', e); }
   let timer: ReturnType<typeof setTimeout> | undefined;

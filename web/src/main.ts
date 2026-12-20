@@ -9,7 +9,7 @@ import { createCustomizer, loadLook } from './ui/customize';
 import { INTRO, OUTRO, introAt, showcaseShot } from './ui/intro';
 import { type Appearance, cleanLook } from '../../shared/appearance';
 import { createMinimap } from './ui/minimap';
-import { createTouch, fillScreen } from './ui/touch';
+import { createTilt, createTouch, fillScreen, isTouch } from './ui/touch';
 import { codeFor, readCode } from '../../shared/codes';
 import { MAX_COUSINS, type TalkLine } from '../../shared/protocol';
 import { isElsewhere, sentHere } from './join';
@@ -73,7 +73,7 @@ function turn(dx: number, dy: number) {
 
 /** Hides the cursor so the mouse turns the camera. Browsers only allow this after a click. */
 function captureMouse() {
-  if (document.body.classList.contains('touch')) return; // thumbs turn the camera instead
+  if (isTouch()) return; // thumbs turn the camera instead
   try {
     void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
   } catch {
@@ -85,7 +85,7 @@ canvas.addEventListener('click', () => { if (playing && !asking) captureMouse();
 function press(code: string) {
   pressed.add(code);
   if (code === 'KeyV') look.distance = look.distance > 2.8 ? 2 : 4;
-  if (code === 'KeyM') sfx?.toggleMute();
+  if (code === 'KeyM' && sfx) touch.sound(!sfx.toggleMute());
 }
 const touch = createTouch(canvas, turn, keys, press, () => { excuseInput.placeholder = 'Type, or pick one'; });
 addEventListener('mousemove', (e) => {
@@ -213,7 +213,7 @@ function listen(mine: NonNullable<typeof asking>) {
   el('excuse-hint').textContent = recording
     ? 'Talk to her now; stop and she answers. Your voice is sent to the game server to be understood, and is not stored.'
     : 'Type what you say and press Enter, or pick one.';
-  if (!document.body.classList.contains('touch')) excuseInput.focus(); // a phone's keyboard would cover the answers
+  if (!isTouch()) excuseInput.focus(); // a phone's keyboard would cover the answers
   // Goes by itself once the player stops talking, unless they chose to type.
   void recording?.clip.then((clip) => {
     if (clip && asking === mine && mine.recording === recording && !excuseInput.value.trim()) void sendExcuse();
@@ -772,7 +772,7 @@ function tickFilm(dt: number) {
 
 /** Starts a night. In a room only the host does this, and everyone sees the story first. */
 function start(afterIntro = false) {
-  fillScreen();
+  void fillScreen(innerWidth > innerHeight);
   // The story plays once for someone alone, and every night in a room: the host tells everyone to watch.
   if (!afterIntro && !mirror && (room || !introSeen)) {
     if (room) room.send(JSON.stringify({ type: 'intro' }));
@@ -833,7 +833,7 @@ async function useMicrophone(say: (line: string) => void) {
       mic = await startMic();
     } catch (error) {
       console.warn('Microphone unavailable', error);
-      return say(`No microphone, so hold ${document.body.classList.contains('touch') ? 'the Noise button' : 'N'} to make noise instead.`);
+      return say(`No microphone, so hold ${isTouch() ? 'the Noise button' : 'N'} to make noise instead.`);
     }
   }
   say('Your microphone is on and will be your noise meter. Only a spoken excuse, if you are caught, may leave this device to be judged.');
@@ -891,9 +891,13 @@ if (hasRooms && joinCode) {
 }
 checkNames();
 //@@
+const tilt = createTilt();
 view.engine.runRenderLoop(() => {
   // Cap the step so a background tab cannot teleport anyone through a wall.
   const dt = Math.min(view.engine.getDeltaTime() / 1000, 0.05);
+  // While the phone is being turned, the night waits. With others in the room it cannot, but nothing needs drawing.
+  const tilting = tilt();
+  if (tilting && (!room || (!playing && !film))) { touch.show(''); return; }
   let shot: Parameters<typeof draw>[1] = tickFilm(dt) ?? undefined;
   if (playing) update(dt);
   else if (!film && !state.over && !el('overlay').hidden) {
@@ -901,7 +905,7 @@ view.engine.runRenderLoop(() => {
     shot = showcaseShot(state.me.pos, innerWidth <= 760 && innerHeight > innerWidth);
   }
   draw(dt, shot);
-  touch.show(playing && !asking && !state.me.out);
+  touch.show(tilting || !playing || asking ? '' : state.me.out ? 'watch' : 'all');
   el('mouse-hint').hidden = !playing || !!asking || document.pointerLockElement === canvas;
 });
 

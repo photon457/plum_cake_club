@@ -137,20 +137,30 @@ canvas#map { position: fixed; top: 12px; right: 12px; box-sizing: content-box; w
   #overlay { padding-inline: 20px; background: var(--garland), linear-gradient(#4d060b99, #4d060bf2 45%); }
 }
 
-/* ---------- playing with thumbs */
+/* ---------- playing with thumbs. --u is the size of one button; tablets get bigger ones */
+#touch { --u: 74px; --pad: 128px; --map: 132px; --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --b: env(safe-area-inset-bottom); --t: env(safe-area-inset-top); }
 #touch button { padding: 0; min-width: 0; background: #3a0408b3; color: var(--cream); box-shadow: inset 0 0 0 2px #f9ead680; font-size: 1rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#touch button:active { background: var(--cream); color: var(--deep); }
-#stick { position: fixed; left: calc(84px + env(safe-area-inset-left)); top: calc(100% - 96px - env(safe-area-inset-bottom)); width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; border: 2px solid #f9ead680; background: #3a040859; opacity: .75; pointer-events: none; }
+#touch button:active, #touch #touch-sneak[aria-pressed='true'] { background: var(--cream); color: var(--deep); }
+#stick { position: fixed; left: calc(20px + var(--pad) / 2 + var(--l)); top: calc(100% - 30px - var(--pad) / 2 - var(--b)); width: var(--pad); height: var(--pad); margin: calc(var(--pad) / -2) 0 0 calc(var(--pad) / -2); border-radius: 50%; border: 2px solid #f9ead6a6; background: #3a040873; pointer-events: none; }
 /* inside the dashed ring you sneak */
-#stick::before { content: ''; position: absolute; inset: 27px; border-radius: 50%; border: 2px dashed #f9ead673; }
-#stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: var(--cream); }
-#stick.held { opacity: 1; }
+#stick::before { content: ''; position: absolute; inset: 21%; border-radius: 50%; border: 2px dashed #f9ead673; }
+#stick i { position: absolute; left: 29%; top: 29%; width: 42%; height: 42%; border-radius: 50%; background: var(--cream); }
 #stick.loud i { background: #ff9d80; }
-#touch .top { position: fixed; right: calc(12px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); display: flex; gap: 6px; }
-#touch .top button { height: 38px; padding: 0 12px; font-size: .95rem; }
-#touch .thumbs { position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 74px); gap: 8px; }
-#touch .thumbs button { height: 58px; border-radius: 29px; line-height: 1.1; }
-#touch #touch-use { grid-column: 1 / -1; height: 62px; padding: 0 16px; border-radius: 31px; background: var(--cream); color: var(--deep); font-size: 1.12rem; }
+#touch #touch-sneak { position: fixed; left: calc(20px + var(--l)); bottom: calc(var(--pad) + 42px + var(--b)); width: var(--pad); height: 44px; border-radius: 22px; }
+#touch .top { position: fixed; right: calc(8px + var(--r)); top: calc(var(--map) * .667 + 18px + var(--t)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+#touch .top button { height: 44px; padding: 0 12px; }
+#touch .thumbs { position: fixed; right: calc(14px + var(--r)); bottom: calc(18px + var(--b)); display: grid; grid-template-columns: repeat(3, var(--u)); gap: 8px; }
+#touch .thumbs button { height: calc(var(--u) * .84); border-radius: 22px; line-height: 1.1; }
+#touch .thumbs svg { display: block; width: 24px; height: 24px; margin: 0 auto 1px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#touch #touch-use { grid-column: 1 / -1; height: calc(var(--u) * .8); padding: 0 16px; border-radius: 31px; background: var(--cream); color: var(--deep); font-size: 1.12rem; }
+#touch #touch-use:disabled { background: #3a040873; color: var(--cream); box-shadow: inset 0 0 0 2px #f9ead64d; font-size: 1rem; font-weight: 400; opacity: .7; }
+#touch.watching > :not(.top) { display: none; }
+.teach { position: fixed; padding: 9px 13px; border-radius: 6px; background: var(--cream); color: var(--deep); font-size: 1rem; line-height: 1.25; pointer-events: none; }
+.teach strong { display: block; }
+#teach-walk { left: calc(34px + var(--pad) + var(--l)); bottom: calc(40px + var(--b)); width: 138px; }
+#teach-look { right: calc(22px + var(--r)); bottom: calc(var(--u) * 1.64 + 44px + var(--b)); width: 210px; }
+
+.touch:has(#touch:not([hidden]) .teach:not([hidden])) #bottom { visibility: hidden; } /* one thing to read at a time */
 .touch #mouse-hint, .touch #prompt, .touch .keys { display: none !important; }
 .touch #hud { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 186px; padding: 8px 10px; font-size: 13px; line-height: 1.15; }
 .touch #hud p { font-size: 12.5px; margin-top: 5px; }
@@ -160,14 +170,58 @@ canvas#map { position: fixed; top: 12px; right: 12px; box-sizing: content-box; w
 .touch .meter.calm { display: none; } /* a small screen shows only who is stirring */
 .touch .meter i { height: 5px; margin-top: 2px; }
 .touch canvas#map { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 132px; height: 88px; }
-.touch #bottom { bottom: calc(182px + env(safe-area-inset-bottom)); }
+.touch #bottom { bottom: calc(236px + env(safe-area-inset-bottom)); }
 .touch :is(#subtitle, #toast) { font-size: 17px; }
+@media (max-aspect-ratio: 1/1) and (max-width: 599px) {
+  #touch { --u: min(74px, 17.4vw); --pad: min(128px, 30vw); }
+  #touch .thumbs button:not(#touch-use) { font-size: clamp(.82rem, 3.9vw, 1rem); }
+  .touch #hud { width: min(186px, 100vw - 164px); }
+  #touch .top { width: 140px; display: grid; grid-template-columns: 1fr 1fr; }
+  #touch .top button { padding: 0 4px; font-size: .95rem; }
+  #teach-walk { left: calc(20px + var(--l)); bottom: calc(var(--pad) + 96px + var(--b)); width: 150px; }
+  #teach-look { width: 150px; }
+}
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .touch #bottom { bottom: 14px; left: 190px; right: 275px; padding: 0; }
+  .touch #bottom { bottom: 14px; left: 170px; right: 262px; padding: 0; }
+  #teach-look { right: calc(262px + var(--r)); bottom: calc(148px + var(--b)); width: 138px; }
   .touch :is(#subtitle, #toast) { font-size: 15px; line-height: 1.2; }
-  .touch #hud { width: auto; max-width: 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  .touch #hud { width: auto; max-width: min(340px, 100vw - 290px); display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
   .touch #hud > p { grid-column: 1 / -1; margin: 0; }
 }
+@media (max-height: 345px) and (min-aspect-ratio: 1/1) { #touch { --u: 66px; --pad: 108px; } #touch .thumbs button:not(#touch-use) { font-size: .9rem; } }
+/* too small for both hints, so the second waits for the first */
+@media (max-width: 700px) and (min-aspect-ratio: 1/1), (max-width: 359px) {
+  #teach-walk:not([hidden]) ~ #teach-look { display: none; }
+}
+@media (max-width: 700px) and (min-aspect-ratio: 1/1) { #teach-look { right: calc(242px + var(--r)); bottom: calc(24px + var(--b)); width: 128px; } }
+@media (min-width: 600px) and (min-height: 600px) {
+  #touch { --u: 98px; --pad: 176px; --map: 216px; }
+  #touch button { font-size: 1.15rem; }
+  #touch .thumbs svg { width: 32px; height: 32px; }
+  #touch #touch-use { font-size: 1.3rem; border-radius: 40px; }
+  #touch #touch-use:disabled { font-size: 1.1rem; }
+  #touch #touch-sneak, #touch .top button { height: 52px; padding: 0 16px; }
+  .teach { font-size: 1.12rem; }
+  #teach-walk { width: 180px; } #teach-look { width: 250px; }
+  .touch #hud { width: 250px; padding: 12px 14px; font-size: 16px; }
+  .touch #hud p, .touch #hud p.top { font-size: 15px; }
+  .touch #clock { font-size: 1.4rem; }
+  .touch canvas#map { width: 216px; height: 144px; }
+  .touch #bottom { bottom: calc(40px + env(safe-area-inset-bottom)); left: 230px; right: 350px; }
+  .touch :is(#subtitle, #toast) { font-size: 19px; }
+}
+@media (min-width: 600px) and (min-height: 600px) and (max-aspect-ratio: 1/1) { .touch #bottom { bottom: 290px; left: 0; right: 0; } }
+
+/* ---------- please turn your device */
+#tilt { position: fixed; z-index: 30; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 28px; text-align: center; background: radial-gradient(80% 50% at 50% 36%, #7d1419, var(--oxblood) 70%); outline: none; }
+#tilt h2 { font-size: clamp(2.1rem, 9vw, 3.4rem); }
+#tilt p { max-width: 34ch; font-size: 1.2rem; line-height: 1.4; }
+#tilt .link { min-height: 44px; }
+.device { position: relative; width: 108px; height: 200px; margin-bottom: 14px; border: 7px solid var(--cream); border-radius: 20px; background: url('/assets/landing/bedroom-small.webp') 50% 50% / cover; box-shadow: 0 18px 30px #2a040899; animation: tilt 3.4s cubic-bezier(.5, 0, .2, 1) infinite; }
+.device i { position: absolute; left: 50%; bottom: 5px; width: 30px; height: 4px; margin-left: -15px; border-radius: 2px; background: var(--cream); }
+@keyframes tilt { 0%, 18% { rotate: 0deg; } 48%, 82% { rotate: -90deg; } 100% { rotate: 0deg; } }
+@media (min-width: 600px) { .device { width: 190px; height: 260px; } }
+@media (prefers-reduced-motion: reduce) { .device { animation: none; rotate: -90deg; } }
 
 /* ---------- small screens: menus, films and the excuse */
 @media (max-width: 760px) and (max-aspect-ratio: 1/1) {

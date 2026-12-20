@@ -2,12 +2,13 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { chrillionDev } from './tools/chrillion-dev';
 import { friendDev } from './tools/friend-dev';
+import { packModels } from './tools/pack-models';
 import { rouletteDev } from './tools/roulette-dev';
 
 // Six pages: the landing page at "/", and the games at "/appachan/", "/roulette/", "/chrillion/", "/grinch/" and "/friend/".
 // The Appachan game's models load before it starts, so top-level await is used in main.ts.
 export default defineConfig({
-  plugins: [rouletteDev(), chrillionDev(), friendDev()],
+  plugins: [rouletteDev(), chrillionDev(), friendDev(), packModels()],
   build: {
     target: 'esnext',
     rollupOptions: {

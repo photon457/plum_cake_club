@@ -5,6 +5,7 @@ import '@babylonjs/loaders/glTF';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { fetchModel } from './fetch-model';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
@@ -104,13 +105,10 @@ export async function loadModels(scene: Scene, onProgress: (fraction: number) =>
   const cache = new Map<string, StandardMaterial>();
   const files = ['house', 'land', 'props', 'characters'];
   const got = files.map(() => 0);
-  const [house, land, props, chars] = await Promise.all(files.map((name, i) => LoadAssetContainerAsync(`/models/${name}.glb`, scene, {
-    onProgress: (e) => {
-      if (!e.lengthComputable || !e.total) return;
-      got[i] = e.loaded / e.total;
-      onProgress(got.reduce((a, b) => a + b, 0) / files.length);
-    },
-  })));
+  const [house, land, props, chars] = await Promise.all(files.map(async (name, i) => LoadAssetContainerAsync(await fetchModel(name, (fraction) => {
+    got[i] = fraction;
+    onProgress(got.reduce((a, b) => a + b, 0) / files.length);
+  }), scene, { pluginExtension: '.glb', name: `${name}.glb` })));
   onProgress(1);
   for (const c of [house, land, props, chars]) prepare(scene, c, cache);
   // The loader mirrors x to turn glTF into Babylon's left-handed space. The Blender models are laid out so that

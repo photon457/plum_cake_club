@@ -34,12 +34,18 @@
   <div id="mouse-hint" hidden>Click to look around with the mouse</div>
   <div id="touch" hidden>
     <div id="stick" aria-hidden="true"><i></i></div>
-    <div class="top"><button type="button" data-key="KeyM" aria-label="Sound on or off">Sound</button><button type="button" id="touch-leave">Leave</button></div>
+    <p class="teach" id="teach-walk" hidden><strong>Walk</strong> Drag your left thumb. A gentle push sneaks.</p>
+    <p class="teach" id="teach-look" hidden><strong>Look around</strong> Drag anywhere on the right.</p>
+    <button type="button" id="touch-sneak" aria-pressed="false">Sneak</button>
+    <div class="top">
+      <button type="button" data-key="KeyV">Zoom</button><button type="button" id="touch-sound" data-key="KeyM">Mute</button>
+      <button type="button" id="touch-help">Help</button><button type="button" id="touch-leave">Leave</button>
+    </div>
     <div class="thumbs">
-      <button type="button" id="touch-use" data-key="KeyE" hidden></button>
-      <button type="button" id="touch-throw" data-key="KeyF">Throw</button>
-      <button type="button" data-key="KeyL">Lamp</button>
-      <button type="button" data-key="KeyN" data-hold>Noise</button>
+      <button type="button" id="touch-use" data-key="KeyE" disabled>Nothing to use here</button>
+      <button type="button" id="touch-throw" data-key="KeyF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3c3-1 5 1 5 4s-1 4 0 7 0 7-3 7-4-3-4-7-1-10 2-11zM8 10c2-3 4-3 6-1" /></svg><span>Throw</span></button>
+      <button type="button" data-key="KeyL"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6l2 8H7zM8 20h8M12 9V5M9.500 5a2.500 2.500 0 0 1 5 0M12 12v2.500" /></svg><span>Lamp</span></button>
+      <button type="button" data-key="KeyN" data-hold aria-label="Hold to make a noise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></svg><span>Noise</span></button>
     </div>
   </div>
   <div id="bottom">
@@ -157,6 +163,13 @@
       </div>
     </div>
     <p id="excuse-reply"></p>
+  </div>
+  <div id="tilt" role="dialog" aria-modal="true" aria-labelledby="tilt-title" tabindex="-1" hidden>
+    <div class="device" aria-hidden="true"><i></i></div>
+    <h2 id="tilt-title">Turn your phone sideways</h2>
+    <p>You’ll see more of the house, and there’s room for both thumbs. If the picture doesn’t turn, switch off your rotation lock.</p>
+    <button type="button" id="tilt-turn" hidden>Turn it for me</button>
+    <button type="button" class="link" id="tilt-stay">Play upright instead</button>
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
